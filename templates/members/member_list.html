@@ -6,14 +6,24 @@
 <div class="space-y-6" x-data="{
   currentTab: '{{ active_tab|default:'anggota' }}',
   showDeleteReqModal: false,
+  showKurangAktifModal: false,
   targetMemberName: '',
   targetMemberReason: '',
   deleteReqActionUrl: '',
-  openReqModal(userId, name, pct) {
+  kurangAktifActionUrl: '',
+  isCurrentlyKurangAktif: false,
+  openReqModal(userId, name, reason) {
     this.targetMemberName = name;
-    this.targetMemberReason = 'Anggota kurang aktif berlatih (Tingkat kehadiran: ' + pct + '% dari total {{ total_sesi }} sesi).';
+    this.targetMemberReason = reason || ('Permohonan penghapusan anggota ' + name + ' untuk evaluasi.');
     this.deleteReqActionUrl = '/members/' + userId + '/delete/';
     this.showDeleteReqModal = true;
+  },
+  openKurangAktifModal(userId, name, isKurangAktif, currentReason) {
+    this.targetMemberName = name;
+    this.isCurrentlyKurangAktif = isKurangAktif;
+    this.targetMemberReason = currentReason || '';
+    this.kurangAktifActionUrl = '/members/' + userId + '/set-kurang-aktif/';
+    this.showKurangAktifModal = true;
   }
 }">
 
@@ -263,8 +273,13 @@
           <div class="mt-2.5">
             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">
               <span class="material-symbols-outlined text-xs">person_alert</span>
-              <span>Kurang Aktif: {{ m.persentase_hadir }}% Hadir</span>
+              <span>Kurang Aktif (Admin)</span>
             </span>
+            {% if m.alasan_kurang_aktif %}
+            <p class="text-[10px] text-rose-700 italic mt-0.5 line-clamp-1" title="{{ m.alasan_kurang_aktif }}">
+              "{{ m.alasan_kurang_aktif }}"
+            </p>
+            {% endif %}
           </div>
           {% endif %}
         </div>
@@ -276,6 +291,19 @@
         </span>
 
         <div class="flex items-center gap-1.5">
+          {% if request.user.is_admin_role %}
+            <!-- Tombol Admin: Tetapkan / Cabut Status Kurang Aktif -->
+            <button 
+              type="button"
+              @click="openKurangAktifModal('{{ m.user_id }}', '{{ m.user.get_full_name|default:m.user.username|escapejs }}', {% if m.is_kurang_aktif %}true{% else %}false{% endif %}, '{{ m.alasan_kurang_aktif|default:''|escapejs }}')"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full {% if m.is_kurang_aktif %}bg-rose-100 text-rose-800 hover:bg-rose-200 border border-rose-300{% else %}bg-surface-container-high text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest border border-outline-variant/30{% endif %} text-[11px] font-bold transition-all shadow-2xs cursor-pointer"
+              title="{% if m.is_kurang_aktif %}Edit alasan / Cabut status kurang aktif{% else %}Tetapkan status kurang aktif dengan alasan jelas{% endif %}"
+            >
+              <span class="material-symbols-outlined text-xs">{% if m.is_kurang_aktif %}edit_note{% else %}flag{% endif %}</span>
+              <span>{% if m.is_kurang_aktif %}Edit Keterangan{% else %}Tandai Kurang Aktif{% endif %}</span>
+            </button>
+          {% endif %}
+
           {% if m.is_kurang_aktif %}
             {% if request.user.is_admin_role %}
               <!-- Admin Hapus Langsung -->
@@ -286,7 +314,7 @@
                   type="button"
                   onclick="openConfirmModal({
                     title: 'Hapus Anggota Kurang Aktif?',
-                    message: 'Apakah Anda yakin ingin menghapus pesilat {{ m.user.get_full_name|default:m.user.username|escapejs }} secara permanen? Tingkat kehadirannya hanya {{ m.persentase_hadir }}% ({{ m.hadir_count }}/{{ total_sesi }} sesi).',
+                    message: 'Apakah Anda yakin ingin menghapus pesilat {{ m.user.get_full_name|default:m.user.username|escapejs }} secara permanen? Alasan: {{ m.alasan_kurang_aktif|default:'Ditetapkan oleh Admin'|escapejs }}.',
                     confirmText: 'Ya, Hapus Permanen',
                     confirmColor: 'bg-red-700 hover:bg-red-800 text-white',
                     icon: 'person_remove',
@@ -310,7 +338,7 @@
               {% else %}
                 <button 
                   type="button"
-                  @click="openReqModal('{{ m.user_id }}', '{{ m.user.get_full_name|default:m.user.username|escapejs }}', '{{ m.persentase_hadir }}')"
+                  @click="openReqModal('{{ m.user_id }}', '{{ m.user.get_full_name|default:m.user.username|escapejs }}', '{{ m.alasan_kurang_aktif|default:''|escapejs }}')"
                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 hover:bg-red-100 text-red-700 border border-red-300 text-[10px] font-bold transition-all cursor-pointer"
                   title="Ajukan izin penghapusan ke Admin"
                 >
@@ -424,6 +452,84 @@
       Tidak ada pelatih yang terdaftar.
     </div>
     {% endfor %}
+  </div>
+
+  <!-- Modal Tetapkan / Cabut Status Kurang Aktif (Khusus Admin) -->
+  <div 
+    x-show="showKurangAktifModal" 
+    x-cloak 
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+  >
+    <div 
+      @click.away="showKurangAktifModal = false"
+      class="bg-surface-container-lowest border border-outline-variant/40 rounded-3xl p-6 max-w-md w-full shadow-elevation-3 space-y-4"
+    >
+      <div class="flex items-center justify-between border-b border-outline-variant/30 pb-3">
+        <div class="flex items-center gap-2 text-rose-700">
+          <span class="material-symbols-outlined text-xl">person_alert</span>
+          <h3 class="font-extrabold text-sm text-on-surface">Penetapan Status Kurang Aktif</h3>
+        </div>
+        <button type="button" @click="showKurangAktifModal = false" class="text-outline hover:text-on-surface">
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+      </div>
+
+      <p class="text-xs text-on-surface-variant leading-relaxed">
+        Penetapan status <strong>Kurang Aktif</strong> ditentukan secara eksklusif oleh Admin/Pembina Eskul. Status ini tidak boleh ditetapkan otomatis karena izin atau sakit resmi.
+      </p>
+
+      <div class="p-3 bg-surface-container rounded-2xl border border-outline-variant/30 text-xs space-y-1">
+        <span class="text-outline text-[11px] block">Pesilat Target:</span>
+        <strong class="text-on-surface text-sm block" x-text="targetMemberName"></strong>
+      </div>
+
+      <form :action="kurangAktifActionUrl" method="POST" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="action" value="mark">
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface-variant uppercase mb-1">
+            Alasan Jelas Mengapa Anggota Kurang Aktif <span class="text-error">*</span>
+          </label>
+          <textarea 
+            name="alasan_kurang_aktif" 
+            required 
+            rows="3" 
+            x-model="targetMemberReason"
+            placeholder="Contoh: Sering alpa berturut-turut tanpa konfirmasi dan tidak mengikuti latihan rutin."
+            class="w-full px-3 py-2 bg-surface-container-lowest border border-outline/30 rounded-2xl text-xs font-medium outline-none focus:border-primary"
+          ></textarea>
+          <p class="text-[10px] text-outline mt-1">Alasan ini akan tercatat resmi di database dan tampil pada profil pesilat.</p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant/30">
+          <template x-if="isCurrentlyKurangAktif">
+            <button 
+              type="submit" 
+              name="action" 
+              value="unmark" 
+              formnovalidate
+              class="px-3.5 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-all cursor-pointer border border-emerald-300"
+            >
+              Cabut Status (Jadikan Aktif)
+            </button>
+          </template>
+          <template x-if="!isCurrentlyKurangAktif">
+            <span class="text-[11px] text-outline">Status saat ini: Aktif</span>
+          </template>
+
+          <div class="flex items-center gap-2">
+            <button type="button" @click="showKurangAktifModal = false" class="px-4 py-2 rounded-full bg-surface-container text-xs font-bold text-outline hover:text-on-surface">
+              Batal
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-xs">
+              Simpan Keterangan
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Modal Ajukan Izin Hapus Anggota (Khusus Pelatih) -->

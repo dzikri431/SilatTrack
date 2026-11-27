@@ -293,6 +293,9 @@ def perguruan_settings(request):
             perguruan.semboyan = request.POST.get('semboyan', perguruan.semboyan).strip()
             perguruan.alamat_pusat = request.POST.get('alamat_pusat', perguruan.alamat_pusat).strip()
             perguruan.kontak = request.POST.get('kontak', perguruan.kontak).strip()
+            perguruan.nama_pembina_pusat = request.POST.get('nama_pembina_pusat', perguruan.nama_pembina_pusat).strip()
+            perguruan.nomor_induk_pembina_pusat = request.POST.get('nomor_induk_pembina_pusat', perguruan.nomor_induk_pembina_pusat).strip()
+            perguruan.jabatan_pembina_pusat = request.POST.get('jabatan_pembina_pusat', perguruan.jabatan_pembina_pusat).strip()
 
             if 'logo_perguruan' in request.FILES:
                 perguruan.logo_perguruan = request.FILES['logo_perguruan']

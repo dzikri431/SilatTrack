@@ -171,7 +171,7 @@ class MemberManagementAndDeletionTests(TestCase):
         self.assertEqual(self.member_profile.calculate_attendance_streak(), 0)
 
     def test_member_list_filter_kurang_aktif(self):
-        """Memverifikasi filter tab kurang aktif menyaring anggota yang kehadirannya di bawah 50%."""
+        """Memverifikasi filter tab kurang aktif menyaring anggota yang ditandai oleh Admin dengan alasan jelas."""
         self.client.login(username='admin_boss', password='adminpassword123')
 
         # Buat anggota aktif kedua
@@ -182,12 +182,14 @@ class MemberManagementAndDeletionTests(TestCase):
             first_name='Bintang',
             last_name='Sakti'
         )
-        AnggotaProfile.objects.create(
+        profile2 = AnggotaProfile.objects.create(
             user=student2_user,
             nisn='9998887776',
             kelas_sekolah='XI IPA 1',
             sabuk_saat_ini=self.sabuk_putih,
-            status_keanggotaan=AnggotaProfile.MembershipStatus.AKTIF
+            status_keanggotaan=AnggotaProfile.MembershipStatus.AKTIF,
+            is_kurang_aktif=True,
+            alasan_kurang_aktif='Jarang hadir tanpa keterangan'
         )
 
         url = reverse('members:member_list') + '?tab=kurang_aktif'
@@ -195,8 +197,19 @@ class MemberManagementAndDeletionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('total_kurang_aktif', response.context)
         self.assertEqual(response.context['active_tab'], 'kurang_aktif')
-        # Siswa tanpa riwayat sesi hadir terdeteksi sebagai kurang aktif (0%)
+        self.assertEqual(response.context['total_kurang_aktif'], 1)
         self.assertContains(response, 'Kurang Aktif')
+        self.assertContains(response, 'Jarang hadir tanpa keterangan')
+
+        # Test view set_member_kurang_aktif
+        post_url = reverse('members:set_member_kurang_aktif', kwargs={'user_id': self.student_user.id})
+        res_post = self.client.post(post_url, {
+            'action': 'mark',
+            'alasan_kurang_aktif': 'Tidak pernah hadir latihan dan tidak ada izin'
+        })
+        self.member_profile.refresh_from_db()
+        self.assertTrue(self.member_profile.is_kurang_aktif)
+        self.assertEqual(self.member_profile.alasan_kurang_aktif, 'Tidak pernah hadir latihan dan tidak ada izin')
 
     def test_delete_member_with_next_redirect(self):
         """Memverifikasi redirect parameter next saat Admin menghapus anggota kurang aktif."""
@@ -328,7 +341,7 @@ class MemberManagementAndDeletionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Andi Pratama')
         self.assertContains(response, '1234567890')
-        self.assertContains(response, 'SERTIFIKAT KOMPETENSI')
+        self.assertContains(response, 'SERTIFIKAT KENAIKAN TINGKAT SABUK')
         self.assertContains(response, '<svg')
 
     def test_coach_certificate_view(self):

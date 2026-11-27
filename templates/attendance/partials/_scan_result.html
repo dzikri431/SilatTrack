@@ -66,19 +66,49 @@
   </div>
 </div>
 {% else %}
-<div class="bg-red-50 border-2 border-red-500 rounded-3xl p-6 text-center shadow-elevation-2">
-  <div class="w-16 h-16 rounded-full bg-red-600 text-white flex items-center justify-center mx-auto mb-3 shadow-md">
-    <span class="material-symbols-outlined text-3xl">error</span>
+  {% if is_session_ended %}
+  <div class="bg-amber-50 border-2 border-amber-500 rounded-3xl p-6 text-center shadow-elevation-2">
+    <div class="w-16 h-16 rounded-full bg-amber-600 text-white flex items-center justify-center mx-auto mb-3 shadow-md">
+      <span class="material-symbols-outlined text-3xl">event_available</span>
+    </div>
+    <h4 class="text-xl font-black text-amber-950">Jadwal Telah Selesai</h4>
+    <p class="text-sm font-medium text-amber-800 mt-1">{{ message }}</p>
+    
+    <div class="mt-5 flex items-center justify-center gap-3">
+      {% if request.user.is_admin_role or request.user.is_pelatih_role %}
+        {% if sesi %}
+        <a href="{% url 'attendance:session_detail' sesi.id %}" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 shadow-sm transition-all">
+          <span class="material-symbols-outlined text-base">description</span>
+          <span>lihat laporan kegiatan</span>
+        </a>
+        {% else %}
+        <a href="{% url 'schedule:schedule_list' %}" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 shadow-sm transition-all">
+          <span class="material-symbols-outlined text-base">description</span>
+          <span>lihat laporan kegiatan</span>
+        </a>
+        {% endif %}
+      {% endif %}
+      <a href="{% url 'core:dashboard' %}" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-bold text-xs border border-outline-variant/40 transition-all">
+        <span class="material-symbols-outlined text-base">dashboard</span>
+        <span>Dashboard</span>
+      </a>
+    </div>
   </div>
-  <h4 class="text-xl font-black text-red-950">Presensi Gagal!</h4>
-  <p class="text-sm font-medium text-red-800 mt-1">{{ message }}</p>
-  
-  <button 
-    type="button" 
-    onclick="location.reload()" 
-    class="mt-5 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-red-700 text-white font-bold text-xs hover:bg-red-800 shadow-sm transition-all">
-    <span class="material-symbols-outlined text-base">refresh</span>
-    <span>Coba Scan Ulang</span>
-  </button>
-</div>
+  {% else %}
+  <div class="bg-red-50 border-2 border-red-500 rounded-3xl p-6 text-center shadow-elevation-2">
+    <div class="w-16 h-16 rounded-full bg-red-600 text-white flex items-center justify-center mx-auto mb-3 shadow-md">
+      <span class="material-symbols-outlined text-3xl">lock</span>
+    </div>
+    <h4 class="text-xl font-black text-red-950">Presensi Ditolak</h4>
+    <p class="text-sm font-medium text-red-800 mt-1">{{ message }}</p>
+    
+    <button 
+      type="button" 
+      onclick="location.reload()" 
+      class="mt-5 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-red-700 text-white font-bold text-xs hover:bg-red-800 shadow-sm transition-all">
+      <span class="material-symbols-outlined text-base">refresh</span>
+      <span>Coba Refresh</span>
+    </button>
+  </div>
+  {% endif %}
 {% endif %}

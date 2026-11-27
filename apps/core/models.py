@@ -128,6 +128,27 @@ class Perguruan(models.Model):
         default="(021) 8876-5432",
         verbose_name="Kontak Sekretariat"
     )
+    nama_pembina_pusat = models.CharField(
+        max_length=150,
+        blank=True,
+        null=True,
+        default="Guru Besar / Pembina Pusat Perguruan",
+        verbose_name="Nama Pembina Pusat Perguruan"
+    )
+    nomor_induk_pembina_pusat = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        default="PST-GUBES-001",
+        verbose_name="Nomor Induk / Registrasi Pembina Pusat"
+    )
+    jabatan_pembina_pusat = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        default="Pembina Pusat Perguruan",
+        verbose_name="Jabatan Pembina Pusat Perguruan"
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Dibuat Pada")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Terakhir Diperbarui")
 

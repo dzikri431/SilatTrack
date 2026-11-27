@@ -94,7 +94,7 @@ def member_list(request):
         m.hadir_count = hadir_count
         m.persentase_hadir = pct
         m.min_kehadiran_ukt = min_ukt
-        m.is_kurang_aktif = (pct < 50) or (m.status_keanggotaan == AnggotaProfile.MembershipStatus.NONAKTIF)
+        # Kurang aktif ditentukan eksklusif oleh penetapan Admin, BUKAN otomatis karena izin atau sakit
         m.pending_delete = pending_delete_map.get(m.user_id)
         m.has_pending_delete = bool(m.pending_delete)
 
@@ -421,6 +421,49 @@ def approve_delete_request(request, request_id):
 
 @login_required
 @require_POST
+def set_member_kurang_aktif(request, user_id):
+    """
+    Fitur Wewenang Eksklusif Admin: Menandai atau mencabut status anggota kurang aktif
+    dengan alasan yang jelas dan transparan.
+    """
+    if not request.user.is_admin_role:
+        messages.error(request, "Akses ditolak. Hanya Admin / Pembina Eskul yang berhak menentukan status kurang aktif.")
+        return redirect('members:member_list')
+
+    profile = get_object_or_404(AnggotaProfile.objects.select_related('user'), user_id=user_id)
+    action = request.POST.get('action', 'mark').strip().lower()
+    alasan = request.POST.get('alasan_kurang_aktif', '').strip()
+    next_url = request.POST.get('next') or request.GET.get('next')
+    nama_lengkap = profile.user.get_full_name() or profile.user.username
+
+    if action == 'unmark':
+        profile.is_kurang_aktif = False
+        profile.alasan_kurang_aktif = None
+        profile.ditandai_kurang_aktif_oleh = None
+        profile.waktu_kurang_aktif = None
+        profile.save(update_fields=['is_kurang_aktif', 'alasan_kurang_aktif', 'ditandai_kurang_aktif_oleh', 'waktu_kurang_aktif'])
+        messages.success(request, f"Status kurang aktif untuk pesilat '{nama_lengkap}' berhasil dicabut. Anggota kembali dinyatakan aktif normal.")
+    else:
+        if not alasan:
+            messages.error(request, "Admin wajib mengisi alasan yang jelas mengapa anggota tersebut dinyatakan kurang aktif.")
+            if next_url and next_url.startswith('/'):
+                return redirect(next_url)
+            return redirect('members:member_detail', user_id=user_id)
+
+        profile.is_kurang_aktif = True
+        profile.alasan_kurang_aktif = alasan
+        profile.ditandai_kurang_aktif_oleh = request.user
+        profile.waktu_kurang_aktif = timezone.now()
+        profile.save(update_fields=['is_kurang_aktif', 'alasan_kurang_aktif', 'ditandai_kurang_aktif_oleh', 'waktu_kurang_aktif'])
+        messages.success(request, f"Pesilat '{nama_lengkap}' berhasil ditetapkan sebagai Kurang Aktif dengan alasan yang jelas.")
+
+    if next_url and next_url.startswith('/'):
+        return redirect(next_url)
+    return redirect('members:member_detail', user_id=user_id)
+
+
+@login_required
+@require_POST
 def reset_face_registration(request, user_id):
     """
     Mereset data biometrik wajah anggota agar bisa melakukan auto-enrollment ulang.
@@ -578,12 +621,16 @@ def my_id_card(request):
 def member_certificate(request, user_id):
     """
     Menampilkan Sertifikat Resmi Ekstrakurikuler Pencak Silat.
-    Mendukung Sertifikat Kompetensi Anggota (Pesilat) dan Sertifikat Lisensi Kepelatihan (Pelatih).
+    Fokus utama anggota: Sertifikat Kenaikan Sabuk (UKT) / Kelulusan Tingkat.
+    Serta Sertifikat Lisensi Kepelatihan (Pelatih) & Piagam Pembina (Admin).
     """
     target_user = get_object_or_404(User, id=user_id)
 
     anggota = getattr(target_user, 'anggota_profile', None)
     pelatih = getattr(target_user, 'pelatih_profile', None)
+
+    # Jenis sertifikat tunggal untuk anggota adalah KENAIKAN_SABUK (UKT)
+    jenis_model = CertificateCustomization.JenisSertifikat.KENAIKAN_SABUK
 
     # Sekolah rujukan
     sekolah = None
@@ -600,7 +647,7 @@ def member_certificate(request, user_id):
         cert_number = f"SRT/PLT-IPSI/{today.year}/{reg_clean}"
     else:
         nisn_clean = anggota.nisn if anggota and anggota.nisn else '0000000000'
-        cert_number = f"SRT/SLT-KEMDIKBUD/{today.year}/{nisn_clean}"
+        cert_number = f"SRT/UKT-SLT/{today.year}/{nisn_clean}"
 
     # Verifikasi URL untuk QR Code
     verify_url = request.build_absolute_uri(reverse('members:certificate', args=[target_user.id]))
@@ -629,32 +676,22 @@ def member_certificate(request, user_id):
     # Pembina / Admin penanggung jawab
     pembina_penanggung_jawab = User.objects.filter(role=User.Role.ADMIN).order_by('first_name', 'username').first()
 
-    # Kustomisasi sertifikat (jika sudah pernah disimpan)
-    cert_custom = CertificateCustomization.objects.filter(user=target_user).first()
+    # Kustomisasi sertifikat (jika sudah pernah disimpan untuk jenis ini)
+    cert_custom = CertificateCustomization.objects.filter(user=target_user, jenis=jenis_model).first()
 
     # Nilai default sebelum kustomisasi
-    default_judul = (
-        "PIAGAM PENGHARGAAN PEMBINA ESKUL" if target_user.is_admin_role else (
-            "SERTIFIKAT LISENSI KEPELATIHAN" if target_user.is_pelatih_role else "SERTIFIKAT KOMPETENSI & KEIKUTSERTAAN"
-        )
-    )
-    default_subjudul = (
-        "PEMBINA & PENGELOLA UTAMA EKSTRAKURIKULER PENCAK SILAT" if target_user.is_admin_role else (
-            "DEWAN GURU & PELATIH RESMI EKSTRAKURIKULER PENCAK SILAT" if target_user.is_pelatih_role else "EKSTRAKURIKULER SENI BELADIRI TRADISIONAL PENCAK SILAT"
-        )
-    )
-    default_badge = (
-        "PENGHARGAAN PEMBINA" if target_user.is_admin_role else (
-            "SERTIFIKASI PELATIH" if target_user.is_pelatih_role else "SERTIFIKASI PRESTASI SISWA"
-        )
-    )
-
     if target_user.is_admin_role:
+        default_judul = "PIAGAM PENGHARGAAN PEMBINA ESKUL"
+        default_subjudul = "PEMBINA & PENGELOLA UTAMA EKSTRAKURIKULER PENCAK SILAT"
+        default_badge = "PENGHARGAAN PEMBINA"
         default_narasi = (
             "Atas dedikasi, kepemimpinan, dan bimbingan yang luar biasa dalam memajukan ekstrakurikuler seni beladiri tradisional Pencak Silat, "
             "membina karakter generasi muda pesilat yang tangguh, berbudi pekerti luhur, dan berprestasi, serta menjaga kelancaran tata kelola dan administrasi kegiatan eskul."
         )
     elif target_user.is_pelatih_role:
+        default_judul = "SERTIFIKAT LISENSI KEPELATIHAN"
+        default_subjudul = "DEWAN GURU & PELATIH RESMI EKSTRAKURIKULER PENCAK SILAT"
+        default_badge = "SERTIFIKASI PELATIH"
         spesialisasi = pelatih.spesialisasi if pelatih and pelatih.spesialisasi else "Seni & Tanding"
         tingkatan = pelatih.tingkatan_pendekar if pelatih and pelatih.tingkatan_pendekar else "Pendekar Muda"
         sk = pelatih.sertifikasi_sk if pelatih and pelatih.sertifikasi_sk else "Lisensi Resmi Perguruan"
@@ -666,9 +703,14 @@ def member_certificate(request, user_id):
         sabuk_nama = anggota.sabuk_saat_ini.nama_sabuk if (anggota and anggota.sabuk_saat_ini) else "Putih"
         kehadiran_pct = stats.get('persentase', 0)
         predikat = stats.get('predikat', 'BAIK')
+
+        default_judul = "SERTIFIKAT KENAIKAN TINGKAT SABUK"
+        default_subjudul = f"UJIAN KENAIKAN TINGKAT (UKT) • TINGKAT SABUK {sabuk_nama.upper()}"
+        default_badge = "SERTIFIKASI KENAIKAN TINGKAT"
         default_narasi = (
-            f"Atas keberhasilan menyelesaikan seluruh kurikulum latihan fisik, teknik beladiri, dan Ujian Kenaikan Tingkat (UKT) pada tingkatan Sabuk {sabuk_nama}, "
-            f"dengan tingkat kehadiran latihan {kehadiran_pct}% (Predikat: {predikat}), serta menjunjung tinggi budi pekerti luhur dan falsafah pesilat ksatria."
+            f"Diberikan sebagai bukti kelulusan Ujian Kenaikan Tingkat (UKT) pada tingkatan Sabuk {sabuk_nama}, "
+            f"telah menguasai kurikulum jurus baku, teknik tanding, ketahanan fisik, serta falsafah budi pekerti luhur "
+            f"dengan tingkat presensi {kehadiran_pct}% (Predikat: {predikat})."
         )
 
     # Nilai final (pakai custom jika ada, atau fallback ke default)
@@ -761,13 +803,15 @@ def member_certificate_save(request, user_id):
 
     target_user = get_object_or_404(User, id=user_id)
     action = request.POST.get('action', 'save')
+    jenis_model = CertificateCustomization.JenisSertifikat.KENAIKAN_SABUK
+    redirect_url = reverse('members:certificate', args=[user_id])
 
     if action == 'reset':
-        CertificateCustomization.objects.filter(user=target_user).delete()
+        CertificateCustomization.objects.filter(user=target_user, jenis=jenis_model).delete()
         messages.success(request, "Sertifikat berhasil direset kembali ke format standar sistem.")
-        return redirect('members:certificate', user_id=user_id)
+        return redirect(redirect_url)
 
-    cert_custom, _ = CertificateCustomization.objects.get_or_create(user=target_user)
+    cert_custom, _ = CertificateCustomization.objects.get_or_create(user=target_user, jenis=jenis_model)
     cert_custom.nomor_sertifikat = request.POST.get('nomor_sertifikat', '').strip()
     cert_custom.judul_sertifikat = request.POST.get('judul_sertifikat', '').strip()
     cert_custom.subjudul_sertifikat = request.POST.get('subjudul_sertifikat', '').strip()
@@ -799,7 +843,7 @@ def member_certificate_save(request, user_id):
     cert_custom.save()
 
     messages.success(request, "Perubahan sertifikat berhasil disimpan ke sistem!")
-    return redirect('members:certificate', user_id=user_id)
+    return redirect(redirect_url)
 
 
 @login_required

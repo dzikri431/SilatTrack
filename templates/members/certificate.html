@@ -83,7 +83,13 @@
       <div>
         <div class="flex items-center gap-2">
           <h2 class="text-base sm:text-lg font-black text-on-surface">
-            {% if is_admin %}Sertifikat Penghargaan Pembina Eskul{% elif is_pelatih %}Sertifikat Lisensi Kepelatihan Resmi{% else %}Sertifikat Kompetensi & Prestasi Pesilat{% endif %}
+            {% if is_admin %}
+              Sertifikat Penghargaan Pembina Eskul
+            {% elif is_pelatih %}
+              Sertifikat Lisensi Kepelatihan Resmi
+            {% else %}
+              Sertifikat Kenaikan Sabuk (UKT)
+            {% endif %}
           </h2>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if is_admin %}bg-primary/10 text-primary border border-primary/30{% elif is_pelatih %}bg-amber-100 text-amber-900 border border-amber-300{% else %}bg-emerald-100 text-emerald-900 border border-emerald-300{% endif %}">
             {% if is_admin %}Pembina / Admin{% else %}A4 Landscape{% endif %}

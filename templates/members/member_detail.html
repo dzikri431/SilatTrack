@@ -3,7 +3,7 @@
 {% block title %}Profil Pesilat - {{ profile.user.get_full_name|default:profile.user.username }}{% endblock %}
 
 {% block content %}
-<div class="space-y-6" x-data="{ showEditModal: false, showDeleteReqModal: false }">
+<div class="space-y-6" x-data="{ showEditModal: false, showDeleteReqModal: false, showKurangAktifModal: false }">
 
   <!-- Back Link & Action Bar -->
   <div class="flex items-center justify-between">
@@ -35,6 +35,19 @@
 
       <!-- Actions for Admin & Coach -->
       {% if request.user.is_admin_role or request.user.is_pelatih_role %}
+      <!-- Tombol Admin Kurang Aktif -->
+      {% if request.user.is_admin_role %}
+      <button 
+        type="button" 
+        @click="showKurangAktifModal = true"
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full {% if profile.is_kurang_aktif %}bg-rose-100 text-rose-800 border border-rose-300 hover:bg-rose-200{% else %}bg-surface-container hover:bg-surface-container-high border border-outline-variant/40 text-on-surface{% endif %} text-xs font-bold transition-all shadow-xs"
+        title="{% if profile.is_kurang_aktif %}Edit alasan / cabut status kurang aktif{% else %}Tetapkan status kurang aktif dengan alasan jelas{% endif %}"
+      >
+        <span class="material-symbols-outlined text-base">{% if profile.is_kurang_aktif %}person_alert{% else %}flag{% endif %}</span>
+        <span>{% if profile.is_kurang_aktif %}Keterangan Kurang Aktif{% else %}Tandai Kurang Aktif{% endif %}</span>
+      </button>
+      {% endif %}
+
       <!-- Edit Member Button -->
       <button 
         type="button" 
@@ -216,6 +229,19 @@
               <span>🔥</span>
               <span>Streak {{ streak }} Sesi</span>
             </span>
+            {% endif %}
+
+            {% if profile.is_kurang_aktif %}
+            <div class="w-full flex items-center gap-2 p-3 mt-2 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-900">
+              <span class="material-symbols-outlined text-rose-700 text-base">person_alert</span>
+              <div>
+                <strong class="font-bold">Dinyatakan Kurang Aktif oleh Admin:</strong>
+                <span class="italic font-medium">"{{ profile.alasan_kurang_aktif|default:'Belum ada catatan spesifik.' }}"</span>
+                {% if profile.waktu_kurang_aktif %}
+                <span class="text-[10px] text-rose-600 block mt-0.5">Ditetapkan: {{ profile.waktu_kurang_aktif|date:"d M Y, H:i" }} WIB</span>
+                {% endif %}
+              </div>
+            </div>
             {% endif %}
 
             <!-- Biometric Profile Status (PRD 3.1) -->
@@ -518,6 +544,76 @@
           <button type="submit" class="px-5 py-2 rounded-full bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold shadow-xs">
             Simpan Perubahan
           </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tetapkan / Cabut Status Kurang Aktif (Khusus Admin) -->
+  <div 
+    x-show="showKurangAktifModal" 
+    x-cloak 
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+  >
+    <div 
+      @click.away="showKurangAktifModal = false"
+      class="bg-surface-container-low border border-outline-variant/40 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-elevation-3 space-y-4"
+    >
+      <div class="flex items-center justify-between pb-3 border-b border-outline-variant/30">
+        <div class="flex items-center gap-2 text-rose-700">
+          <span class="material-symbols-outlined text-2xl">person_alert</span>
+          <h3 class="font-black text-base text-on-surface">Penetapan Status Kurang Aktif</h3>
+        </div>
+        <button type="button" @click="showKurangAktifModal = false" class="text-outline hover:text-on-surface">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <p class="text-xs text-on-surface-variant leading-relaxed">
+        Status <strong>Kurang Aktif</strong> ditentukan secara eksklusif oleh Admin. Anggota yang izin atau sakit resmi tidak otomatis dicap kurang aktif.
+      </p>
+
+      <form method="POST" action="{% url 'members:set_member_kurang_aktif' profile.user_id %}" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="action" value="mark">
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface-variant uppercase mb-1">
+            Alasan Jelas Mengapa Anggota Kurang Aktif <span class="text-error">*</span>
+          </label>
+          <textarea 
+            name="alasan_kurang_aktif" 
+            required 
+            rows="3" 
+            placeholder="Contoh: Sering tidak hadir tanpa keterangan dan tidak mengikuti latihan rutin."
+            class="w-full px-3 py-2 bg-surface-container-lowest border border-outline/30 rounded-2xl text-xs font-medium outline-none focus:border-primary"
+          >{{ profile.alasan_kurang_aktif|default:'' }}</textarea>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant/30">
+          {% if profile.is_kurang_aktif %}
+          <button 
+            type="submit" 
+            name="action" 
+            value="unmark" 
+            formnovalidate
+            class="px-3.5 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300 transition-all cursor-pointer"
+          >
+            Cabut Status (Jadikan Aktif)
+          </button>
+          {% else %}
+          <span class="text-[11px] text-outline">Status saat ini: Aktif</span>
+          {% endif %}
+
+          <div class="flex items-center gap-2">
+            <button type="button" @click="showKurangAktifModal = false" class="px-4 py-2 rounded-full bg-surface-container text-xs font-bold text-outline hover:text-on-surface">
+              Batal
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-xs">
+              Simpan Keterangan
+            </button>
+          </div>
         </div>
       </form>
     </div>

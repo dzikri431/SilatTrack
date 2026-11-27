@@ -487,22 +487,23 @@
            class="flex items-center gap-3 px-3 py-2.5 rounded-2xl text-white/80 hover:text-white hover:bg-white/15 transition-all group"
            :class="collapsed ? 'justify-center px-0' : ''"
            {% if url_name == 'dashboard' %}style="background:rgba(255,255,255,0.18);" class="flex items-center gap-3 px-3 py-2.5 rounded-2xl text-white font-bold"{% endif %}>
-          <span class="material-symbols-outlined text-xl flex-shrink-0 {% if url_name == 'dashboard' %}material-symbols-filled{% endif %}">dashboard</span>
+           <span class="material-symbols-outlined text-xl flex-shrink-0 {% if url_name == 'dashboard' %}material-symbols-filled{% endif %}">dashboard</span>
           <span x-show="!collapsed" x-transition class="text-sm font-semibold truncate">Beranda</span>
           {% if url_name == 'dashboard' %}
           <span x-show="!collapsed" class="ml-auto w-1.5 h-1.5 rounded-full bg-white flex-shrink-0"></span>
           {% endif %}
         </a>
 
-        <!-- Sesi Latihan -->
-        <a href="{% url 'attendance:session_list' %}"
-           :title="collapsed ? 'Sesi Latihan' : ''"
+        <!-- Jadwal Latihan -->
+        <a href="{% url 'schedule:schedule_list' %}"
+           :title="collapsed ? 'Jadwal Latihan' : ''"
            class="flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-all group
-                  {% if 'attendance' in request.path and 'reports' not in request.path %}text-white font-bold{% else %}text-white/80 hover:text-white hover:bg-white/15{% endif %}"
-           :class="collapsed ? 'justify-center px-0' : ''">
-          <span class="material-symbols-outlined text-xl flex-shrink-0 {% if 'attendance' in request.path and 'reports' not in request.path %}material-symbols-filled{% endif %}">calendar_month</span>
-          <span x-show="!collapsed" x-transition class="text-sm font-semibold truncate">Sesi Latihan</span>
-          {% if 'attendance' in request.path and 'reports' not in request.path %}
+                  {% if 'schedule' in request.path or 'sessions' in request.path %}text-white font-bold{% else %}text-white/80 hover:text-white hover:bg-white/15{% endif %}"
+           :class="collapsed ? 'justify-center px-0' : ''"
+           {% if 'schedule' in request.path or 'sessions' in request.path %}style="background:rgba(255,255,255,0.18);"{% endif %}>
+          <span class="material-symbols-outlined text-xl flex-shrink-0 {% if 'schedule' in request.path or 'sessions' in request.path %}material-symbols-filled{% endif %}">schedule</span>
+          <span x-show="!collapsed" x-transition class="text-sm font-semibold truncate">Jadwal Latihan</span>
+          {% if 'schedule' in request.path or 'sessions' in request.path %}
           <span x-show="!collapsed" class="ml-auto w-1.5 h-1.5 rounded-full bg-white flex-shrink-0"></span>
           {% endif %}
         </a>
@@ -583,18 +584,7 @@
         </a>
         {% endif %}
 
-        <!-- Jadwal -->
-        <a href="{% url 'schedule:schedule_list' %}"
-           :title="collapsed ? 'Jadwal' : ''"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-all group
-                  {% if 'schedule' in request.path %}text-white font-bold{% else %}text-white/80 hover:text-white hover:bg-white/15{% endif %}"
-           :class="collapsed ? 'justify-center px-0' : ''">
-          <span class="material-symbols-outlined text-xl flex-shrink-0 {% if 'schedule' in request.path %}material-symbols-filled{% endif %}">schedule</span>
-          <span x-show="!collapsed" x-transition class="text-sm font-semibold truncate">Jadwal</span>
-          {% if 'schedule' in request.path %}
-          <span x-show="!collapsed" class="ml-auto w-1.5 h-1.5 rounded-full bg-white flex-shrink-0"></span>
-          {% endif %}
-        </a>
+
 
         <!-- Divider -->
         <div class="h-px bg-white/10 my-1 mx-2"></div>
@@ -738,9 +728,9 @@
             <span class="material-symbols-outlined text-xl {% if url_name == 'dashboard' %}material-symbols-filled{% endif %}">dashboard</span>
             <span class="text-sm font-semibold">Beranda</span>
           </a>
-          <a href="{% url 'attendance:session_list' %}" class="flex items-center gap-3 px-3 py-3 rounded-2xl {% if 'attendance' in request.path and 'reports' not in request.path %}bg-white/20 text-white font-bold{% else %}text-white/80 hover:text-white hover:bg-white/15{% endif %} transition-all">
-            <span class="material-symbols-outlined text-xl {% if 'attendance' in request.path and 'reports' not in request.path %}material-symbols-filled{% endif %}">calendar_month</span>
-            <span class="text-sm font-semibold">Sesi Latihan</span>
+          <a href="{% url 'schedule:schedule_list' %}" class="flex items-center gap-3 px-3 py-3 rounded-2xl {% if 'schedule' in request.path or 'sessions' in request.path %}bg-white/20 text-white font-bold{% else %}text-white/80 hover:text-white hover:bg-white/15{% endif %} transition-all">
+            <span class="material-symbols-outlined text-xl {% if 'schedule' in request.path or 'sessions' in request.path %}material-symbols-filled{% endif %}">schedule</span>
+            <span class="text-sm font-semibold">Jadwal Latihan</span>
           </a>
 
           <div class="h-px bg-white/10 my-2 mx-2"></div>
@@ -772,10 +762,6 @@
             <span class="text-sm font-semibold">Riwayat Permohonan</span>
           </a>
           {% endif %}
-          <a href="{% url 'schedule:schedule_list' %}" class="flex items-center gap-3 px-3 py-3 rounded-2xl {% if 'schedule' in request.path %}bg-white/20 text-white font-bold{% else %}text-white/80 hover:text-white hover:bg-white/15{% endif %} transition-all">
-            <span class="material-symbols-outlined text-xl {% if 'schedule' in request.path %}material-symbols-filled{% endif %}">schedule</span>
-            <span class="text-sm font-semibold">Jadwal</span>
-          </a>
 
           <div class="h-px bg-white/10 my-2 mx-2"></div>
           <p class="text-white/40 text-[10px] font-black uppercase tracking-widest px-2 py-1">Laporan & Data</p>
@@ -840,12 +826,12 @@
         <span class="text-[11px] font-medium {% if request.resolver_match.url_name == 'dashboard' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">Beranda</span>
       </a>
 
-      <!-- Sesi Latihan -->
-      <a href="{% url 'attendance:session_list' %}" class="flex flex-col items-center gap-1 group py-1">
-        <div class="px-4 py-1 rounded-full transition-all {% if 'attendance' in request.path and 'scan' not in request.path %}bg-primary-container text-on-primary-container font-bold{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
-          <span class="material-symbols-outlined text-xl {% if 'attendance' in request.path and 'scan' not in request.path %}material-symbols-filled{% endif %}">calendar_month</span>
+      <!-- Jadwal & Sesi -->
+      <a href="{% url 'schedule:schedule_list' %}" class="flex flex-col items-center gap-1 group py-1">
+        <div class="px-4 py-1 rounded-full transition-all {% if 'schedule' in request.path or 'attendance' in request.path and 'scan' not in request.path %}bg-primary-container text-on-primary-container font-bold{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+          <span class="material-symbols-outlined text-xl {% if 'schedule' in request.path or 'attendance' in request.path and 'scan' not in request.path %}material-symbols-filled{% endif %}">calendar_month</span>
         </div>
-        <span class="text-[11px] font-medium {% if 'attendance' in request.path and 'scan' not in request.path %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">Sesi</span>
+        <span class="text-[11px] font-medium {% if 'schedule' in request.path or 'attendance' in request.path and 'scan' not in request.path %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">Jadwal</span>
       </a>
 
       <!-- Face ID (Center Action) -->

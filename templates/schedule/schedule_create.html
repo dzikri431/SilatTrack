@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{% if request.user.is_admin_role %}Tambah Jadwal Latihan Mingguan{% else %}Ajukan Jadwal Latihan Mingguan{% endif %} - SilatTrack{% endblock %}
+{% block title %}Ajukan Pembukaan Jadwal - SilatTrack{% endblock %}
 
 {% block content %}
 <div class="max-w-2xl mx-auto space-y-6">
@@ -12,48 +12,81 @@
       <span class="material-symbols-outlined text-xs">chevron_right</span>
       <a href="{% url 'schedule:schedule_list' %}" class="hover:text-primary transition-colors">Jadwal Latihan</a>
       <span class="material-symbols-outlined text-xs">chevron_right</span>
-      <span class="text-primary font-bold">{% if request.user.is_admin_role %}Tambah Jadwal{% else %}Ajukan Jadwal{% endif %}</span>
+      <span class="text-primary font-bold">Ajukan Pembukaan Jadwal</span>
     </div>
     <h2 class="text-2xl sm:text-3xl font-black text-on-surface">
-      {% if request.user.is_admin_role %}
-      Tambah Jadwal Latihan Mingguan
-      {% else %}
-      Ajukan Jadwal Latihan Mingguan
-      {% endif %}
+      Ajukan Pembukaan Jadwal
     </h2>
     <p class="text-xs sm:text-sm text-on-surface-variant mt-0.5">
       {% if request.user.is_admin_role %}
-      Konfigurasikan jadwal rutin latihan pencak silat sekolah yang langsung aktif di sistem.
+      Konfigurasikan jadwal latihan pencak silat yang langsung aktif di sistem dan otomatis terbuka untuk presensi pada hari & jamnya.
       {% else %}
-      Ajukan usulan jadwal latihan baru. Jadwal akan aktif setelah diverifikasi dan disetujui oleh Admin / Pembina eskul.
+      Ajukan pembukaan jadwal latihan baru. Jadwal akan aktif dan presensi otomatis terbuka setelah disetujui oleh Admin / Pembina eskul.
       {% endif %}
     </p>
   </div>
 
   <!-- Form Card -->
   <div class="bg-surface-container-low border border-outline-variant/40 rounded-3xl p-6 sm:p-8 shadow-elevation-1">
-    <form method="POST" class="space-y-4">
+    <form method="POST" class="space-y-4" x-data="{
+      kategori: '{{ form_data.kategori|default:'REGULER' }}'
+    }">
       {% csrf_token %}
 
-      <!-- Nama Jadwal -->
-      <div>
-        <label for="id_nama_jadwal" class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5 ml-1">
-          Nama Jadwal / Kegiatan <span class="text-error">*</span>
-        </label>
-        <div class="relative">
-          <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-outline">
-            <span class="material-symbols-outlined text-lg">event_note</span>
-          </span>
-          <input 
-            type="text" 
-            name="nama_jadwal" 
-            id="id_nama_jadwal" 
-            required
-            value="{{ form_data.nama_jadwal|default:'' }}"
-            placeholder="Contoh: Latihan Rutin Selasa Sore atau TC Pra-Kejuaraan"
-            class="w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border border-outline/30 focus:border-primary rounded-2xl text-xs font-medium text-on-surface outline-none"
-          >
+      <!-- Nama Jadwal & Kategori -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="id_nama_jadwal" class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5 ml-1">
+            Nama Jadwal / Kegiatan <span class="text-error">*</span>
+          </label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-outline">
+              <span class="material-symbols-outlined text-lg">event_note</span>
+            </span>
+            <input 
+              type="text" 
+              name="nama_jadwal" 
+              id="id_nama_jadwal" 
+              required
+              value="{{ form_data.nama_jadwal|default:'' }}"
+              placeholder="Contoh: Latihan Rutin Selasa Sore atau LATGAB Gabungan"
+              class="w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border border-outline/30 focus:border-primary rounded-2xl text-xs font-medium text-on-surface outline-none"
+            >
+          </div>
         </div>
+
+        <div>
+          <label for="id_kategori" class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5 ml-1">
+            Kategori Jadwal <span class="text-error">*</span>
+          </label>
+          <select 
+            name="kategori" 
+            id="id_kategori" 
+            x-model="kategori"
+            required 
+            class="w-full px-4 py-2.5 bg-surface-container-lowest border border-outline/30 focus:border-primary rounded-2xl text-xs font-semibold text-on-surface outline-none"
+          >
+            {% for val, label in kategori_choices %}
+            <option value="{{ val }}" {% if form_data.kategori == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- Input Kolaborasi Kategori Kustom (Tampil saat kategori = KOLABORASI) -->
+      <div x-show="kategori === 'KOLABORASI'" x-cloak class="p-3.5 bg-primary-container/20 border border-primary/30 rounded-2xl space-y-1.5 animate-fadeIn">
+        <label for="id_kategori_kustom" class="block text-xs font-bold text-primary uppercase tracking-wider">
+          Nama Kolaborasi Kategori Bebas <span class="text-error">*</span>
+        </label>
+        <input 
+          type="text" 
+          name="nama_kategori_kustom" 
+          id="id_kategori_kustom" 
+          value="{{ form_data.nama_kategori_kustom|default:'' }}"
+          placeholder="Contoh: Fisik & Sparing, Kuda-kuda + Jurus Baku + Pasang"
+          class="w-full px-4 py-2.5 bg-surface-container-lowest border border-primary/40 focus:border-primary rounded-xl text-xs font-medium text-on-surface outline-none"
+        >
+        <p class="text-[11px] text-on-surface-variant">Admin atau pelatih bebas menentukan kombinasi materi latihan sesuai kebutuhan.</p>
       </div>
 
       <!-- Hari & Jam -->

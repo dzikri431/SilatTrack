@@ -23,10 +23,19 @@ class SesiLatihan(models.Model):
         BATAL = 'BATAL', 'Dibatalkan'
 
     class TipeSesi(models.TextChoices):
+        FISIK = 'FISIK', 'Fisik'
+        TEKNIK_TANDING = 'TEKNIK_TANDING', 'Teknik Tanding'
+        JURUS_BAKU = 'JURUS_BAKU', 'Teknik Jurus Baku'
+        KUDA_KUDA = 'KUDA_KUDA', 'Kuda-Kuda Dasar'
+        SIKAP_PASANG = 'SIKAP_PASANG', 'Sikap Pasang'
+        SPARING = 'SPARING', 'Uji Sparing (Tanding / Jurus Baku)'
+        PEMBINAAN_KHUSUS = 'PEMBINAAN_KHUSUS', 'Pembinaan Khusus'
+        LATGAB = 'LATGAB', 'LATGAB (Latihan Gabungan)'
+        KOLABORASI = 'KOLABORASI', 'Kolaborasi Kategori Bebas'
+        # Pilihan tambahan / legacy kompatibilitas
         REGULER = 'REGULER', 'Latihan Rutin'
         TC_KEJUARAAN = 'TC_KEJUARAAN', 'Training Camp (TC) Kejuaraan'
         UKT = 'UKT', 'Ujian Kenaikan Tingkat (UKT)'
-        FISIK = 'FISIK', 'Tes Fisik & Ketahanan'
 
     class StatusPersetujuanSesi(models.TextChoices):
         MENUNGGU = 'MENUNGGU', 'Menunggu Persetujuan Admin'
@@ -107,10 +116,18 @@ class SesiLatihan(models.Model):
     )
 
     tipe_sesi = models.CharField(
-        max_length=20,
+        max_length=50,
         choices=TipeSesi.choices,
         default=TipeSesi.REGULER,
         verbose_name="Tipe Latihan"
+    )
+
+    nama_kategori_kustom = models.CharField(
+        max_length=150,
+        blank=True,
+        null=True,
+        verbose_name="Nama Kolaborasi Kategori Kustom",
+        help_text="Diisi jika memilih kategori 'Kolaborasi Kategori Bebas', contoh: Fisik & Sparing, Kuda-kuda + Sikap Pasang + Jurus Baku"
     )
 
     materi_latihan = models.TextField(
@@ -192,10 +209,16 @@ class SesiLatihan(models.Model):
 
     def __str__(self):
         return (
-            f"{self.get_tipe_sesi_display()} - "
+            f"{self.kategori_display} - "
             f"{self.tanggal.strftime('%d/%m/%Y')} "
             f"({self.get_status_display()})"
         )
+
+    @property
+    def kategori_display(self):
+        if self.tipe_sesi == self.TipeSesi.KOLABORASI and self.nama_kategori_kustom:
+            return self.nama_kategori_kustom
+        return self.get_tipe_sesi_display()
 
     @property
     def lokasi_efektif(self):
@@ -220,6 +243,35 @@ class SesiLatihan(models.Model):
         if self.jadwal and self.jadwal.jam_selesai:
             return self.jadwal.jam_selesai
         return None
+
+    def get_realtime_status(self):
+        """
+        Memeriksa status waktu pelaksanaan sesi latihan real-time.
+        Returns:
+            status_code (str): 'BELUM_MULAI' | 'DIBUKA' | 'SELESAI'
+            pesan (str): Keterangan status
+        """
+        now = timezone.localtime()
+        current_time = now.time()
+        current_date = now.date()
+
+        # Jika sesi di tanggal yang berbeda
+        if self.tanggal and self.tanggal > current_date:
+            return 'BELUM_MULAI', 'tidak bisa melakukan presensi karena waktu belum pas'
+        elif self.tanggal and self.tanggal < current_date:
+            return 'SELESAI', 'jadwal telah selesai dilaksanakan , silahkan lihat laporan jadwalnya'
+
+        # Jika di hari yang sama, bandingkan jam
+        jam_mulai = self.jam_mulai_efektif
+        jam_selesai = self.jam_selesai_efektif
+
+        if jam_mulai and current_time < jam_mulai:
+            return 'BELUM_MULAI', 'tidak bisa melakukan presensi karena waktu belum pas'
+
+        if jam_selesai and current_time > jam_selesai:
+            return 'SELESAI', 'jadwal telah selesai dilaksanakan , silahkan lihat laporan jadwalnya'
+
+        return 'DIBUKA', 'Presensi aktif dan sedang berjalan'
 
 
     def generate_current_qr_token(self, interval_seconds=None):

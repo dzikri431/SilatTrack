@@ -5,14 +5,24 @@
 {% block content %}
 <div class="space-y-6" x-data="{
   showDeleteReqModal: false,
+  showKurangAktifModal: false,
   targetMemberName: '',
   targetMemberReason: '',
   deleteReqActionUrl: '',
-  openReqModal(userId, name, pct) {
+  kurangAktifActionUrl: '',
+  isCurrentlyKurangAktif: false,
+  openReqModal(userId, name, reason) {
     this.targetMemberName = name;
-    this.targetMemberReason = 'Anggota kurang aktif berlatih (Tingkat kehadiran: ' + pct + '% dari total {{ total_sesi }} sesi).';
+    this.targetMemberReason = reason || ('Permohonan penghapusan anggota ' + name + ' karena pertimbangan evaluasi latihan.');
     this.deleteReqActionUrl = '/members/' + userId + '/delete/';
     this.showDeleteReqModal = true;
+  },
+  openKurangAktifModal(userId, name, isKurangAktif, currentReason) {
+    this.targetMemberName = name;
+    this.isCurrentlyKurangAktif = isKurangAktif;
+    this.targetMemberReason = currentReason || '';
+    this.kurangAktifActionUrl = '/members/' + userId + '/set-kurang-aktif/';
+    this.showKurangAktifModal = true;
   }
 }">
 
@@ -34,13 +44,13 @@
     <!-- Quick Action Export Buttons -->
     <div class="flex flex-wrap items-center gap-2">
       <!-- Button Cetak Dokumen / PDF -->
-      <a href="{% url 'attendance:report_print' %}?periode_tipe={{ periode_tipe }}&bulan={{ bulan }}&tahun={{ tahun }}&admin_id={{ admin_id }}&pelatih_id={{ pelatih_id }}{% if selected_sekolah %}&sekolah={{ selected_sekolah }}{% endif %}&kepala_sekolah={{ kepala_sekolah_nama|urlencode }}&kepala_sekolah_nip={{ kepala_sekolah_nip|urlencode }}&kepala_sekolah_jabatan={{ kepala_sekolah_jabatan|urlencode }}" target="_blank" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-on-primary font-bold text-xs shadow-elevation-1 hover:scale-105 active:scale-95 transition-all">
+      <a href="{% url 'attendance:report_print' %}?periode_tipe={{ periode_tipe }}&bulan={{ bulan }}&tahun={{ tahun }}&admin_id={{ admin_id }}&pelatih_id={{ pelatih_id }}{% if selected_sekolah %}&sekolah={{ selected_sekolah }}{% endif %}&ttd_mode={{ ttd_mode }}&kepala_sekolah={{ kepala_sekolah_nama|urlencode }}&kepala_sekolah_nip={{ kepala_sekolah_nip|urlencode }}&kepala_sekolah_jabatan={{ kepala_sekolah_jabatan|urlencode }}" target="_blank" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-on-primary font-bold text-xs shadow-elevation-1 hover:scale-105 active:scale-95 transition-all">
         <span class="material-symbols-outlined text-lg">print</span>
         <span>Buka Lembar Cetak / PDF</span>
       </a>
 
       <!-- Button Export Excel -->
-      <a href="{% url 'attendance:report_export_excel' %}?periode_tipe={{ periode_tipe }}&bulan={{ bulan }}&tahun={{ tahun }}&admin_id={{ admin_id }}&pelatih_id={{ pelatih_id }}{% if selected_sekolah %}&sekolah={{ selected_sekolah }}{% endif %}&kepala_sekolah={{ kepala_sekolah_nama|urlencode }}&kepala_sekolah_nip={{ kepala_sekolah_nip|urlencode }}&kepala_sekolah_jabatan={{ kepala_sekolah_jabatan|urlencode }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-elevation-1 hover:scale-105 active:scale-95 transition-all">
+      <a href="{% url 'attendance:report_export_excel' %}?periode_tipe={{ periode_tipe }}&bulan={{ bulan }}&tahun={{ tahun }}&admin_id={{ admin_id }}&pelatih_id={{ pelatih_id }}{% if selected_sekolah %}&sekolah={{ selected_sekolah }}{% endif %}&ttd_mode={{ ttd_mode }}&kepala_sekolah={{ kepala_sekolah_nama|urlencode }}&kepala_sekolah_nip={{ kepala_sekolah_nip|urlencode }}&kepala_sekolah_jabatan={{ kepala_sekolah_jabatan|urlencode }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-elevation-1 hover:scale-105 active:scale-95 transition-all">
         <span class="material-symbols-outlined text-lg">table_view</span>
         <span>Unduh File Excel (.xlsx)</span>
       </a>
@@ -112,15 +122,46 @@
         </div>
       </div>
 
-      <!-- Penandatangan Laporan (Admin, Pelatih, Kepala Sekolah) -->
-      <div class="border-t border-outline-variant/30 pt-4 mt-2">
-        <div class="flex items-center justify-between mb-3">
+      <!-- Penandatangan Laporan (Admin, Pelatih, Kepala Sekolah / Pembina Pusat) -->
+      <div class="border-t border-outline-variant/30 pt-4 mt-2" x-data="{
+        mode: '{{ ttd_mode }}',
+        setMode(val) {
+          this.mode = val;
+          const url = new URL(window.location.href);
+          url.searchParams.set('ttd_mode', val);
+          window.location.href = url.toString();
+        }
+      }">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <div class="flex items-center gap-1.5 text-xs font-extrabold text-on-surface">
             <span class="material-symbols-outlined text-base text-primary">draw</span>
             <span>Penandatangan Laporan Resmi (Pengesahan Dokumen)</span>
           </div>
-          <span class="text-[11px] text-on-surface-variant">Disesuaikan otomatis per sekolah & dapat diedit langsung</span>
+
+          <!-- Pilihan Tujuan Laporan: Sekolah (Kepsek) vs Pusat (Pembina Pusat) -->
+          <div class="inline-flex p-1 bg-surface-container-high rounded-full border border-outline-variant/40 self-start sm:self-auto">
+            <button 
+              type="button" 
+              @click="setMode('sekolah')" 
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer"
+              :class="mode === 'sekolah' ? 'bg-primary text-on-primary shadow-xs' : 'text-on-surface-variant hover:text-on-surface'"
+            >
+              <span class="material-symbols-outlined text-xs">school</span>
+              <span>Laporan ke Sekolah (Kepala Sekolah)</span>
+            </button>
+            <button 
+              type="button" 
+              @click="setMode('perguruan')" 
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer"
+              :class="mode === 'perguruan' ? 'bg-primary text-on-primary shadow-xs' : 'text-on-surface-variant hover:text-on-surface'"
+            >
+              <span class="material-symbols-outlined text-xs">military_tech</span>
+              <span>Laporan ke Pembina Pusat Perguruan</span>
+            </button>
+          </div>
         </div>
+
+        <input type="hidden" name="ttd_mode" :value="mode">
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <!-- Admin / Pembina -->
@@ -147,38 +188,38 @@
             </select>
           </div>
 
-          <!-- Jabatan Kepala Sekolah -->
+          <!-- Jabatan Pengesah (Kepala Sekolah atau Pembina Pusat) -->
           <div>
-            <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">Jabatan Penandatangan</label>
+            <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1" x-text="mode === 'perguruan' ? 'Jabatan Pembina Pusat' : 'Jabatan Penandatangan'">Jabatan Penandatangan</label>
             <input 
               type="text" 
               name="kepala_sekolah_jabatan" 
-              value="{{ kepala_sekolah_jabatan|default:'Kepala Sekolah' }}" 
-              placeholder="Contoh: Kepala Sekolah / Plt. Kepala Sekolah"
+              value="{{ kepala_sekolah_jabatan }}" 
+              :placeholder="mode === 'perguruan' ? 'Contoh: Pembina Pusat Perguruan' : 'Contoh: Kepala Sekolah / Waka Kesiswaan'"
               class="w-full px-3 py-2 rounded-2xl bg-surface-container-highest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-primary"
             >
           </div>
 
-          <!-- Nama Kepala Sekolah -->
+          <!-- Nama Pengesah (Kepala Sekolah atau Pembina Pusat) -->
           <div>
-            <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">Nama Kepala Sekolah</label>
+            <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1" x-text="mode === 'perguruan' ? 'Nama Pembina Pusat' : 'Nama Kepala Sekolah'">Nama Kepala Sekolah</label>
             <input 
               type="text" 
               name="kepala_sekolah" 
               value="{{ kepala_sekolah_nama }}" 
-              placeholder="Nama Kepala Sekolah beserta gelar"
+              :placeholder="mode === 'perguruan' ? 'Nama Pembina Pusat / Guru Besar' : 'Nama Kepala Sekolah beserta gelar'"
               class="w-full px-3 py-2 rounded-2xl bg-surface-container-highest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-primary"
             >
           </div>
 
-          <!-- NIP Kepala Sekolah -->
+          <!-- NIP / No. Registrasi Pengesah -->
           <div>
-            <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">NIP Kepala Sekolah</label>
+            <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1" x-text="mode === 'perguruan' ? 'Nomor Induk / Reg Pusat' : 'NIP Kepala Sekolah'">NIP Kepala Sekolah</label>
             <input 
               type="text" 
               name="kepala_sekolah_nip" 
               value="{{ kepala_sekolah_nip }}" 
-              placeholder="Contoh: 19720412 199802 1 003"
+              :placeholder="mode === 'perguruan' ? 'Contoh: PST-GUBES-001' : 'Contoh: 19720412 199802 1 003'"
               class="w-full px-3 py-2 rounded-2xl bg-surface-container-highest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-primary font-mono"
             >
           </div>
@@ -187,14 +228,31 @@
 
       <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-outline-variant/20 mt-3">
         <div class="text-[11px] text-on-surface-variant font-medium">
-          {% if selected_sekolah %}
+          {% if ttd_mode == 'perguruan' %}
+          <span class="inline-flex items-center gap-1 text-primary font-bold">
+            <span class="material-symbols-outlined text-sm">verified</span>
+            <span>Pengesahan Ditujukan ke: Pembina Pusat Perguruan ({{ perguruan_obj.nama_perguruan }})</span>
+          </span>
+          {% elif selected_sekolah %}
           Menampilkan data presensi pesilat: <strong class="text-on-surface">{{ sekolah_nama }}</strong>
           {% else %}
           Menampilkan gabungan seluruh anggota pesilat dari semua sekolah
           {% endif %}
         </div>
         <div class="flex items-center gap-2">
-          {% if selected_sekolah %}
+          {% if ttd_mode == 'perguruan' %}
+          <button 
+            type="submit" 
+            formmethod="POST" 
+            name="action" 
+            value="save_kepala_sekolah" 
+            class="py-2 px-4 rounded-2xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-bold text-xs border border-outline-variant/50 shadow-xs flex items-center gap-1.5 cursor-pointer"
+            title="Simpan data nama, nomor registrasi, dan jabatan Pembina Pusat ini ke database sebagai default"
+          >
+            <span class="material-symbols-outlined text-base text-primary">save</span>
+            <span>Simpan Default Pembina Pusat</span>
+          </button>
+          {% elif selected_sekolah %}
           <button 
             type="submit" 
             formmethod="POST" 
@@ -428,59 +486,93 @@
             <td class="py-3 px-3 text-center">
               {% if item.is_kurang_aktif %}
                 <div class="inline-flex flex-col items-center gap-1.5">
-                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">
-                    <span class="material-symbols-outlined text-xs">person_alert</span>
-                    <span>Kurang Aktif</span>
+                  <div class="group relative cursor-pointer" @click="openKurangAktifModal('{{ item.anggota.user_id }}', '{{ item.anggota.user.get_full_name|default:item.anggota.user.username|escapejs }}', true, '{{ item.alasan_kurang_aktif|default:''|escapejs }}')">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 hover:bg-rose-200 transition-colors">
+                      <span class="material-symbols-outlined text-xs">person_alert</span>
+                      <span>Kurang Aktif</span>
+                    </span>
+                    {% if item.alasan_kurang_aktif %}
+                    <span class="block text-[9px] text-rose-700 italic max-w-[130px] truncate mt-0.5" title="{{ item.alasan_kurang_aktif }}">
+                      "{{ item.alasan_kurang_aktif }}"
+                    </span>
+                    {% endif %}
+                  </div>
+
+                  <div class="flex items-center gap-1">
+                    {% if request.user.is_admin_role %}
+                      <!-- Tombol Edit / Cabut Status Kurang Aktif -->
+                      <button 
+                        type="button"
+                        @click="openKurangAktifModal('{{ item.anggota.user_id }}', '{{ item.anggota.user.get_full_name|default:item.anggota.user.username|escapejs }}', true, '{{ item.alasan_kurang_aktif|default:''|escapejs }}')"
+                        class="p-1 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface transition-colors"
+                        title="Edit alasan atau cabut status kurang aktif"
+                      >
+                        <span class="material-symbols-outlined text-xs">edit_note</span>
+                      </button>
+
+                      <!-- Admin Hapus Langsung -->
+                      <form id="form-del-report-{{ item.anggota.user_id }}" method="POST" action="{% url 'members:member_delete' item.anggota.user_id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button 
+                          type="button"
+                          onclick="openConfirmModal({
+                            title: 'Hapus Anggota Kurang Aktif?',
+                            message: 'Apakah Anda yakin ingin menghapus {{ item.anggota.user.get_full_name|default:item.anggota.user.username|escapejs }} secara permanen? Alasan: {{ item.alasan_kurang_aktif|default:'Ditetapkan kurang aktif oleh Admin'|escapejs }}.',
+                            confirmText: 'Ya, Hapus Permanen',
+                            confirmColor: 'bg-red-700 hover:bg-red-800 text-white',
+                            icon: 'person_remove',
+                            iconColor: 'bg-red-100 text-red-700',
+                            formId: 'form-del-report-{{ item.anggota.user_id }}'
+                          })"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 hover:bg-red-700 text-red-700 hover:text-white border border-red-200 text-[10px] font-bold transition-all shadow-2xs cursor-pointer"
+                          title="Hapus anggota langsung (Wewenang Admin)"
+                        >
+                          <span class="material-symbols-outlined text-xs">delete</span>
+                          <span>Hapus</span>
+                        </button>
+                      </form>
+                    {% elif request.user.is_pelatih_role %}
+                      <!-- Pelatih Wajib Izin Admin -->
+                      {% if item.has_pending_delete %}
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                          <span class="material-symbols-outlined text-xs animate-pulse">hourglass_top</span>
+                          <span>Menunggu Izin</span>
+                        </span>
+                      {% else %}
+                        <button 
+                          type="button"
+                          @click="openReqModal('{{ item.anggota.user_id }}', '{{ item.anggota.user.get_full_name|default:item.anggota.user.username|escapejs }}', '{{ item.alasan_kurang_aktif|default:''|escapejs }}')"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 hover:bg-red-100 text-red-700 border border-red-300 text-[10px] font-bold transition-all shadow-2xs cursor-pointer"
+                          title="Ajukan izin penghapusan ke Admin"
+                        >
+                          <span class="material-symbols-outlined text-xs">person_remove</span>
+                          <span>Ajukan Izin Hapus</span>
+                        </button>
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </div>
+              {% else %}
+                <div class="inline-flex flex-col items-center gap-1">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-high text-on-surface-variant">
+                    <span class="material-symbols-outlined text-xs text-emerald-600">check_circle</span>
+                    <span>Aktif Berlatih</span>
                   </span>
 
                   {% if request.user.is_admin_role %}
-                    <!-- Admin Hapus Langsung -->
-                    <form id="form-del-report-{{ item.anggota.user_id }}" method="POST" action="{% url 'members:member_delete' item.anggota.user_id %}">
-                      {% csrf_token %}
-                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                      <button 
-                        type="button"
-                        onclick="openConfirmModal({
-                          title: 'Hapus Anggota Kurang Aktif?',
-                          message: 'Apakah Anda yakin ingin menghapus {{ item.anggota.user.get_full_name|default:item.anggota.user.username|escapejs }} secara permanen? Pesilat ini terdeteksi kurang aktif dengan tingkat kehadiran {{ item.persentase }}% ({{ item.hadir }}/{{ total_sesi }} sesi).',
-                          confirmText: 'Ya, Hapus Permanen',
-                          confirmColor: 'bg-red-700 hover:bg-red-800 text-white',
-                          icon: 'person_remove',
-                          iconColor: 'bg-red-100 text-red-700',
-                          formId: 'form-del-report-{{ item.anggota.user_id }}'
-                        })"
-                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 hover:bg-red-700 text-red-700 hover:text-white border border-red-200 text-[10px] font-bold transition-all shadow-2xs cursor-pointer"
-                        title="Hapus anggota langsung (Wewenang Admin)"
-                      >
-                        <span class="material-symbols-outlined text-xs">delete</span>
-                        <span>Hapus</span>
-                      </button>
-                    </form>
-                  {% elif request.user.is_pelatih_role %}
-                    <!-- Pelatih Wajib Izin Admin -->
-                    {% if item.has_pending_delete %}
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                        <span class="material-symbols-outlined text-xs animate-pulse">hourglass_top</span>
-                        <span>Menunggu Izin</span>
-                      </span>
-                    {% else %}
-                      <button 
-                        type="button"
-                        @click="openReqModal('{{ item.anggota.user_id }}', '{{ item.anggota.user.get_full_name|default:item.anggota.user.username|escapejs }}', '{{ item.persentase }}')"
-                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 hover:bg-red-100 text-red-700 border border-red-300 text-[10px] font-bold transition-all shadow-2xs cursor-pointer"
-                        title="Ajukan izin penghapusan ke Admin"
-                      >
-                        <span class="material-symbols-outlined text-xs">person_remove</span>
-                        <span>Ajukan Izin Hapus</span>
-                      </button>
-                    {% endif %}
+                  <!-- Admin dapat menetapkan sebagai Kurang Aktif dengan alasan jelas -->
+                  <button 
+                    type="button"
+                    @click="openKurangAktifModal('{{ item.anggota.user_id }}', '{{ item.anggota.user.get_full_name|default:item.anggota.user.username|escapejs }}', false, '')"
+                    class="inline-flex items-center gap-0.5 text-[9px] font-bold text-outline hover:text-rose-700 transition-colors"
+                    title="Tetapkan status kurang aktif untuk anggota ini"
+                  >
+                    <span class="material-symbols-outlined text-[11px]">flag</span>
+                    <span>Tandai Kurang Aktif</span>
+                  </button>
                   {% endif %}
                 </div>
-              {% else %}
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-high text-on-surface-variant">
-                  <span class="material-symbols-outlined text-xs text-emerald-600">check_circle</span>
-                  <span>Aktif Berlatih</span>
-                </span>
               {% endif %}
             </td>
           </tr>
@@ -561,6 +653,60 @@
         </tbody>
       </table>
     </div>
+  </div>
+
+  <!-- Pratinjau Bagian 3: Galeri Lampiran Dokumentasi Kegiatan Sesi Latihan -->
+  <div class="bg-surface-container-low border border-outline-variant/40 rounded-3xl p-6 shadow-elevation-1">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="text-lg font-extrabold text-on-surface">3. Lampiran Dokumentasi Visual Kegiatan Latihan</h3>
+        <p class="text-xs text-on-surface-variant">Foto dokumentasi pelaksanaan latihan pencak silat pada periode {{ periode_label }}</p>
+      </div>
+      <span class="text-xs font-bold px-3 py-1 rounded-full bg-surface-container-high text-on-surface">
+        Bukti Pelaksanaan Resmi
+      </span>
+    </div>
+
+    {% if has_session_photos %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      {% for s in sesi_list %}
+      {% if s.foto_kegiatan %}
+      <div class="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl p-3 flex flex-col justify-between shadow-xs hover:border-primary/50 transition-colors">
+        <a href="{{ s.foto_kegiatan.url }}" target="_blank" class="block aspect-video w-full rounded-xl overflow-hidden bg-surface-container mb-2 relative group">
+          <img src="{{ s.foto_kegiatan.url }}" alt="Dokumentasi Sesi {{ s.tanggal|date:'d/m/Y' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+          <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+            <span class="material-symbols-outlined text-sm">visibility</span>
+            <span>Perbesar</span>
+          </div>
+        </a>
+        <div>
+          <div class="flex items-center justify-between text-xs font-bold text-on-surface">
+            <span>{{ s.get_tipe_sesi_display }}</span>
+            <span class="text-[11px] text-outline font-normal">{{ s.tanggal|date:"d M Y" }}</span>
+          </div>
+          {% if s.keterangan_foto %}
+          <p class="text-[11px] text-on-surface-variant italic mt-1 line-clamp-2">"{{ s.keterangan_foto }}"</p>
+          {% else %}
+          <p class="text-[11px] text-outline mt-1 font-medium">{{ s.lokasi_efektif }}</p>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="p-6 rounded-2xl border border-dashed border-outline-variant/50 bg-surface-container-lowest text-center space-y-2">
+      <div class="w-12 h-12 rounded-2xl bg-surface-container text-outline flex items-center justify-center mx-auto">
+        <span class="material-symbols-outlined text-2xl">photo_library</span>
+      </div>
+      <p class="text-xs font-bold text-on-surface">Belum ada foto dokumentasi kegiatan yang diunggah untuk sesi latihan pada periode ini.</p>
+      <p class="text-[11px] text-on-surface-variant max-w-md mx-auto">
+        Pelatih atau Admin dapat menambahkan foto dokumentasi langsung melalui halaman <strong>Detail Sesi Latihan</strong> untuk otomatis tampil sebagai lampiran di lembar cetak ini.
+      </p>
+    </div>
+    {% endif %}
+  </div>
+
   <!-- Pratinjau Lembar Pengesahan Tanda Tangan Resmi (Admin, Pelatih, Kepala Sekolah) -->
   <div class="bg-surface-container-low border border-outline-variant/40 rounded-3xl p-6 shadow-elevation-1">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-outline-variant/30 pb-3 mb-6">
@@ -601,17 +747,95 @@
         </div>
       </div>
 
-      <!-- Kolom 3: Kepala Sekolah -->
+      <!-- Kolom 3: Kepala Sekolah / Pembina Pusat -->
       <div class="p-5 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 flex flex-col justify-between h-44 shadow-xs">
         <div>
-          <span class="text-[11px] font-bold text-tertiary uppercase tracking-wider block">Mengetahui</span>
+          <span class="text-[11px] font-bold {% if ttd_mode == 'perguruan' %}text-primary{% else %}text-tertiary{% endif %} uppercase tracking-wider block">Mengetahui</span>
           <p class="text-[11px] text-on-surface-variant mt-0.5">{{ kepala_sekolah_jabatan }}</p>
         </div>
         <div>
           <p class="font-extrabold text-sm text-on-surface underline">{{ kepala_sekolah_nama }}</p>
-          <p class="text-[11px] text-outline font-mono mt-0.5">NIP. {{ kepala_sekolah_nip }}</p>
+          <p class="text-[11px] text-outline font-mono mt-0.5">{% if ttd_mode == 'perguruan' %}No. Reg: {% else %}NIP. {% endif %}{{ kepala_sekolah_nip }}</p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Tetapkan / Cabut Status Kurang Aktif (Khusus Admin) -->
+  <div 
+    x-show="showKurangAktifModal" 
+    x-cloak 
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+  >
+    <div 
+      @click.away="showKurangAktifModal = false"
+      class="bg-surface-container-lowest border border-outline-variant/40 rounded-3xl p-6 max-w-md w-full shadow-elevation-3 space-y-4"
+    >
+      <div class="flex items-center justify-between border-b border-outline-variant/30 pb-3">
+        <div class="flex items-center gap-2 text-rose-700">
+          <span class="material-symbols-outlined text-xl">person_alert</span>
+          <h3 class="font-extrabold text-sm text-on-surface">Penetapan Status Kurang Aktif</h3>
+        </div>
+        <button type="button" @click="showKurangAktifModal = false" class="text-outline hover:text-on-surface">
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+      </div>
+
+      <p class="text-xs text-on-surface-variant leading-relaxed">
+        Penetapan status <strong>Kurang Aktif</strong> ditentukan secara eksklusif oleh Admin/Pembina Eskul. Keterangan ini tidak boleh ditetapkan otomatis hanya karena sakit atau izin resmi.
+      </p>
+
+      <div class="p-3 bg-surface-container rounded-2xl border border-outline-variant/30 text-xs space-y-1">
+        <span class="text-outline text-[11px] block">Pesilat Target:</span>
+        <strong class="text-on-surface text-sm block" x-text="targetMemberName"></strong>
+      </div>
+
+      <form :action="kurangAktifActionUrl" method="POST" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="action" value="mark">
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface-variant uppercase mb-1">
+            Alasan Jelas Mengapa Anggota Kurang Aktif <span class="text-error">*</span>
+          </label>
+          <textarea 
+            name="alasan_kurang_aktif" 
+            required 
+            rows="3" 
+            x-model="targetMemberReason"
+            placeholder="Contoh: Sering alpa berturut-turut tanpa konfirmasi dan tidak mengikuti evaluasi sabuk."
+            class="w-full px-3 py-2 bg-surface-container-lowest border border-outline/30 rounded-2xl text-xs font-medium outline-none focus:border-primary"
+          ></textarea>
+          <p class="text-[10px] text-outline mt-1">Alasan ini akan tercatat resmi di database dan tampil pada evaluasi anggota.</p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant/30">
+          <template x-if="isCurrentlyKurangAktif">
+            <button 
+              type="submit" 
+              name="action" 
+              value="unmark" 
+              formnovalidate
+              class="px-3.5 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-all cursor-pointer border border-emerald-300"
+            >
+              Cabut Status (Jadikan Aktif)
+            </button>
+          </template>
+          <template x-if="!isCurrentlyKurangAktif">
+            <span class="text-[11px] text-outline">Status saat ini: Aktif</span>
+          </template>
+
+          <div class="flex items-center gap-2">
+            <button type="button" @click="showKurangAktifModal = false" class="px-4 py-2 rounded-full bg-surface-container text-xs font-bold text-outline hover:text-on-surface">
+              Batal
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-xs">
+              Simpan Keterangan
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 

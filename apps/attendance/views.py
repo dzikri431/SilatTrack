@@ -84,6 +84,7 @@ def session_create(request):
 
     if request.method == 'POST':
         tipe_sesi = request.POST.get('tipe_sesi')
+        nama_kategori_kustom = request.POST.get('nama_kategori_kustom', '').strip()
         materi = request.POST.get('materi_latihan', '').strip()
         jadwal_id = request.POST.get('jadwal_id')
         nama_lokasi = request.POST.get('nama_lokasi', '').strip()
@@ -156,6 +157,7 @@ def session_create(request):
                 pelatih=request.user,
                 jadwal=jadwal,
                 tipe_sesi=tipe_sesi,
+                nama_kategori_kustom=nama_kategori_kustom if tipe_sesi == SesiLatihan.TipeSesi.KOLABORASI else None,
                 nama_lokasi=nama_lokasi,
                 latitude_aktual=pelatih_lat,
                 longitude_aktual=pelatih_lng,
@@ -171,7 +173,7 @@ def session_create(request):
             )
             messages.success(
                 request,
-                f"Sesi latihan {sesi.get_tipe_sesi_display()} di '{sesi.lokasi_efektif}' ({sesi.tanggal.strftime('%d/%m/%Y')}) berhasil dibuka dan aktif!"
+                f"Sesi latihan {sesi.kategori_display} di '{sesi.lokasi_efektif}' ({sesi.tanggal.strftime('%d/%m/%Y')}) berhasil dibuka dan aktif!"
             )
             return redirect('attendance:session_detail', session_id=sesi.id)
         else:
@@ -180,6 +182,7 @@ def session_create(request):
                 pelatih=request.user,
                 jadwal=jadwal,
                 tipe_sesi=tipe_sesi,
+                nama_kategori_kustom=nama_kategori_kustom if tipe_sesi == SesiLatihan.TipeSesi.KOLABORASI else None,
                 nama_lokasi=nama_lokasi,
                 latitude_aktual=pelatih_lat,
                 longitude_aktual=pelatih_lng,
@@ -193,7 +196,7 @@ def session_create(request):
             )
             messages.success(
                 request,
-                f"Pengajuan sesi latihan {sesi.get_tipe_sesi_display()} di '{sesi.lokasi_efektif}' pada {sesi.tanggal.strftime('%d/%m/%Y')} berhasil dikirim! "
+                f"Pengajuan sesi latihan {sesi.kategori_display} di '{sesi.lokasi_efektif}' pada {sesi.tanggal.strftime('%d/%m/%Y')} berhasil dikirim! "
                 "Sesi latihan ini menunggu persetujuan Admin / Pembina eskul sebelum dapat dibuka untuk presensi."
             )
             return redirect('attendance:session_detail', session_id=sesi.id)
@@ -214,11 +217,12 @@ def session_create(request):
 
 @login_required
 def session_detail(request, session_id):
+    # Hak Akses: Hanya Admin dan Pelatih yang dapat melihat laporan detail sesi latihan
+    if request.user.is_anggota_role:
+        messages.error(request, "Akses ditolak. Laporan kegiatan sesi latihan hanya dapat diakses oleh Admin atau Pelatih.")
+        return redirect('schedule:schedule_list')
+
     sesi = get_object_or_404(SesiLatihan.objects.select_related('pelatih', 'jadwal'), id=session_id)
-    
-    if request.user.is_anggota_role and sesi.status_persetujuan != SesiLatihan.StatusPersetujuanSesi.DISETUJUI:
-        messages.error(request, "Sesi latihan ini belum disetujui atau dibuka oleh admin/pelatih.")
-        return redirect('attendance:session_list')
 
     # Ambil seluruh pesilat aktif (dengan relasi sekolah) diurutkan alfabetis A-Z nama
     sekolah_id = request.GET.get('sekolah', '').strip()
@@ -551,22 +555,120 @@ DEFAULT_DOJO_LNG = 107.2721
 DEFAULT_DOJO_NAME = "SMKN 1 Rongga (Dojo Pencak Silat)"
 
 
+def get_or_create_active_session_for_today():
+    """
+    Menemukan atau secara otomatis membangkitkan SesiLatihan aktif berdasarkan
+    JadwalLatihan yang telah disetujui untuk hari ini.
+    Dengan begitu, tidak perlu lagi tombol manual 'Buka Sesi Latihan'.
+    """
+    today = timezone.localdate()
+    now_time = timezone.localtime().time()
+    day_idx = today.weekday()  # Senin = 0, ..., Minggu = 6
+
+    # 1. Cari sesi yang memang sudah terbuka hari ini
+    active_session = SesiLatihan.objects.filter(
+        tanggal=today,
+        status=SesiLatihan.StatusSesi.DIBUKA,
+        status_persetujuan=SesiLatihan.StatusPersetujuanSesi.DISETUJUI
+    ).select_related('jadwal', 'pelatih').order_by('-jam_buka').first()
+
+    if active_session:
+        return active_session
+
+    # 2. Cari JadwalLatihan aktif yang sesuai hari ini
+    jadwal_hari_ini = JadwalLatihan.objects.filter(
+        hari_indeks=day_idx,
+        is_aktif=True,
+        status_persetujuan=JadwalLatihan.StatusPersetujuan.DISETUJUI
+    ).order_by('jam_mulai')
+
+    if not jadwal_hari_ini.exists():
+        return None
+
+    # Cari jadwal yang paling relevan (sedang berlangsung atau terdekat)
+    target_jadwal = None
+    for j in jadwal_hari_ini:
+        # Jika sekarang dalam rentang atau sebelum selesai
+        if j.jam_selesai and now_time <= j.jam_selesai:
+            target_jadwal = j
+            break
+
+    if not target_jadwal:
+        # Ambil jadwal terakhir hari ini
+        target_jadwal = jadwal_hari_ini.last()
+
+    # Periksa apakah sudah ada sesi untuk target jadwal dan tanggal hari ini
+    sesi_existing = SesiLatihan.objects.filter(
+        jadwal=target_jadwal,
+        tanggal=today
+    ).first()
+
+    if sesi_existing:
+        if sesi_existing.status == SesiLatihan.StatusSesi.TERJADWAL:
+            sesi_existing.status = SesiLatihan.StatusSesi.DIBUKA
+            sesi_existing.status_persetujuan = SesiLatihan.StatusPersetujuanSesi.DISETUJUI
+            sesi_existing.save(update_fields=['status', 'status_persetujuan'])
+        return sesi_existing
+
+    # Jika belum ada sesi sama sekali hari ini untuk jadwal tersebut, auto-create dari jadwal!
+    pelatih_user = target_jadwal.dibuat_oleh
+    if not pelatih_user:
+        pelatih_user = User.objects.filter(role=User.Role.ADMIN).first() or User.objects.filter(is_superuser=True).first()
+
+    if not pelatih_user:
+        return None
+
+    new_sesi = SesiLatihan.objects.create(
+        pelatih=pelatih_user,
+        jadwal=target_jadwal,
+        tipe_sesi=target_jadwal.kategori if hasattr(target_jadwal, 'kategori') else SesiLatihan.TipeSesi.REGULER,
+        nama_kategori_kustom=getattr(target_jadwal, 'nama_kategori_kustom', None),
+        nama_lokasi=target_jadwal.nama_lokasi,
+        latitude_aktual=target_jadwal.latitude,
+        longitude_aktual=target_jadwal.longitude,
+        jam_mulai=target_jadwal.jam_mulai,
+        jam_selesai=target_jadwal.jam_selesai,
+        materi_latihan=f"Latihan sesuai jadwal: {target_jadwal.nama_jadwal}",
+        tanggal=today,
+        jam_buka=timezone.now(),
+        status=SesiLatihan.StatusSesi.DIBUKA,
+        status_persetujuan=SesiLatihan.StatusPersetujuanSesi.DISETUJUI,
+        disetujui_oleh=target_jadwal.disetujui_oleh or pelatih_user,
+        waktu_disetujui=timezone.now(),
+    )
+    return new_sesi
+
+
 @login_required
 def scanner_view(request):
     """
     Halaman Presensi Hub untuk Murid / Pesilat:
-    Presensi langsung masuk ke Sesi Latihan yang dibuka oleh Admin atau Pelatih.
+    Presensi otomatis terhubung ke Jadwal Latihan hari ini.
+    Real-time check: Memeriksa waktu mulai & batas waktu selesai sesi latihan.
     """
     today = timezone.localdate()
-    active_session = SesiLatihan.objects.filter(
-        status=SesiLatihan.StatusSesi.DIBUKA,
-        status_persetujuan=SesiLatihan.StatusPersetujuanSesi.DISETUJUI
-    ).select_related('jadwal', 'pelatih').order_by('-jam_buka').first()
+    active_session = get_or_create_active_session_for_today()
 
     if not active_session:
         active_session = SesiLatihan.objects.filter(
             status=SesiLatihan.StatusSesi.DIBUKA
         ).select_related('jadwal', 'pelatih').order_by('-jam_buka').first()
+
+    # Cek status waktu realtime jika ada sesi aktif
+    realtime_lock_status = None
+    realtime_message = None
+    if active_session:
+        rt_status, rt_msg = active_session.get_realtime_status()
+        if rt_status == 'SELESAI':
+            # Otomatis tutup sesi latihan karena waktu jadwal telah selesai
+            active_session.status = SesiLatihan.StatusSesi.SELESAI
+            active_session.jam_tutup = timezone.now()
+            active_session.save(update_fields=['status', 'jam_tutup'])
+            realtime_lock_status = 'SELESAI'
+            realtime_message = rt_msg
+        elif rt_status == 'BELUM_MULAI':
+            realtime_lock_status = 'BELUM_MULAI'
+            realtime_message = rt_msg
 
     mode = request.GET.get('mode', 'qr')  # Default 'qr', opsi: 'face', 'manual'
     user_presensi = None
@@ -603,6 +705,8 @@ def scanner_view(request):
 
     context = {
         'active_session': active_session,
+        'realtime_lock_status': realtime_lock_status,
+        'realtime_message': realtime_message,
         'initial_mode': mode,
         'user_presensi': user_presensi,
         'dojo_lat': dojo_lat,
@@ -643,7 +747,7 @@ def self_checkin_submit(request):
     if sesi_id:
         sesi = SesiLatihan.objects.filter(id=sesi_id, status=SesiLatihan.StatusSesi.DIBUKA).first()
     else:
-        sesi = SesiLatihan.objects.filter(status=SesiLatihan.StatusSesi.DIBUKA).order_by('-jam_buka').first()
+        sesi = get_or_create_active_session_for_today() or SesiLatihan.objects.filter(status=SesiLatihan.StatusSesi.DIBUKA).order_by('-jam_buka').first()
 
     if not sesi:
         if request.htmx:
@@ -652,6 +756,30 @@ def self_checkin_submit(request):
                 'message': 'Tidak ada sesi latihan yang sedang dibuka saat ini.'
             })
         messages.error(request, "Tidak ada sesi latihan yang sedang dibuka saat ini.")
+        return redirect('attendance:scanner')
+
+    # Validasi Realtime Waktu Sesi (Batas waktu mulai & selesai)
+    rt_status, rt_msg = sesi.get_realtime_status()
+    if rt_status == 'BELUM_MULAI':
+        if request.htmx:
+            return render(request, 'attendance/partials/_scan_result.html', {
+                'success': False,
+                'message': rt_msg
+            })
+        messages.warning(request, rt_msg)
+        return redirect('attendance:scanner')
+    elif rt_status == 'SELESAI':
+        sesi.status = SesiLatihan.StatusSesi.SELESAI
+        sesi.jam_tutup = timezone.now()
+        sesi.save(update_fields=['status', 'jam_tutup'])
+        if request.htmx:
+            return render(request, 'attendance/partials/_scan_result.html', {
+                'success': False,
+                'message': rt_msg,
+                'is_session_ended': True,
+                'sesi': sesi,
+            })
+        messages.info(request, rt_msg)
         return redirect('attendance:scanner')
 
     # Validasi Radius Lokasi (Sesuai Radius Toleransi Sesi / Jadwal)
@@ -817,6 +945,24 @@ def submit_qr_scan(request):
             'message': 'Sesi latihan tidak ditemukan atau sudah ditutup oleh pelatih.'
         })
 
+    # Validasi Realtime Waktu Sesi (Batas waktu mulai & selesai)
+    rt_status, rt_msg = sesi.get_realtime_status()
+    if rt_status == 'BELUM_MULAI':
+        return render(request, 'attendance/partials/_scan_result.html', {
+            'success': False,
+            'message': rt_msg
+        })
+    elif rt_status == 'SELESAI':
+        sesi.status = SesiLatihan.StatusSesi.SELESAI
+        sesi.jam_tutup = timezone.now()
+        sesi.save(update_fields=['status', 'jam_tutup'])
+        return render(request, 'attendance/partials/_scan_result.html', {
+            'success': False,
+            'message': rt_msg,
+            'is_session_ended': True,
+            'sesi': sesi,
+        })
+
     # Verifikasi Dynamic HMAC Token
     is_valid, err_msg = sesi.verify_qr_token(token_str)
     if not is_valid:
@@ -923,12 +1069,30 @@ def submit_face_scan(request):
     if sesi_id:
         sesi = SesiLatihan.objects.filter(id=sesi_id, status=SesiLatihan.StatusSesi.DIBUKA).first()
     else:
-        sesi = SesiLatihan.objects.filter(status=SesiLatihan.StatusSesi.DIBUKA).order_by('-jam_buka').first()
+        sesi = get_or_create_active_session_for_today() or SesiLatihan.objects.filter(status=SesiLatihan.StatusSesi.DIBUKA).order_by('-jam_buka').first()
 
     if not sesi:
         return render(request, 'attendance/partials/_scan_result.html', {
             'success': False,
             'message': 'Tidak ada sesi latihan yang sedang dibuka saat ini.'
+        })
+
+    # Validasi Realtime Waktu Sesi (Batas waktu mulai & selesai)
+    rt_status, rt_msg = sesi.get_realtime_status()
+    if rt_status == 'BELUM_MULAI':
+        return render(request, 'attendance/partials/_scan_result.html', {
+            'success': False,
+            'message': rt_msg
+        })
+    elif rt_status == 'SELESAI':
+        sesi.status = SesiLatihan.StatusSesi.SELESAI
+        sesi.jam_tutup = timezone.now()
+        sesi.save(update_fields=['status', 'jam_tutup'])
+        return render(request, 'attendance/partials/_scan_result.html', {
+            'success': False,
+            'message': rt_msg,
+            'is_session_ended': True,
+            'sesi': sesi,
         })
 
     # 1. Validasi Radius Lokasi (Sesuai Radius Toleransi Sesi / Jadwal)
@@ -1253,6 +1417,13 @@ def _get_report_data(request):
         else:
             selected_sekolah = sekolah_list.filter(nama_sekolah__iexact=sekolah_id).first()
 
+    # Mode Tanda Tangan: 'sekolah' (Kepala Sekolah) atau 'perguruan' (Pembina Pusat Perguruan)
+    from apps.core.models import Perguruan
+    perguruan_obj = Perguruan.get_solo()
+    ttd_mode = request.GET.get('ttd_mode', 'sekolah').strip().lower()
+    if ttd_mode not in ('sekolah', 'perguruan'):
+        ttd_mode = 'sekolah'
+
     # Seluruh pesilat aktif (terfilter sekolah jika dipilih) diurutkan alfabetis A-Z
     members = AnggotaProfile.objects.filter(
         status_keanggotaan=AnggotaProfile.MembershipStatus.AKTIF
@@ -1267,19 +1438,23 @@ def _get_report_data(request):
     admin_id = request.GET.get('admin_id')
     pelatih_id = request.GET.get('pelatih_id')
 
-    # Default Kepala Sekolah disesuaikan dengan sekolah yang dipilih atau default umum
-    if selected_sekolah:
-        default_ks_nama = selected_sekolah.nama_kepala_sekolah or 'Drs. H. Mulyadi, M.M'
-        default_ks_nip = selected_sekolah.nip_kepala_sekolah or '19720412 199802 1 003'
-        default_ks_jabatan = selected_sekolah.jabatan_kepala_sekolah or f"Kepala {selected_sekolah.nama_sekolah}"
+    # Default Penandatangan Kolom 3: Disesuaikan dengan ttd_mode ('sekolah' atau 'perguruan')
+    if ttd_mode == 'perguruan':
+        default_ttd_nama = perguruan_obj.nama_pembina_pusat or 'Guru Besar / Pembina Pusat Perguruan'
+        default_ttd_nip = perguruan_obj.nomor_induk_pembina_pusat or 'PST-GUBES-001'
+        default_ttd_jabatan = perguruan_obj.jabatan_pembina_pusat or 'Pembina Pusat Perguruan'
+    elif selected_sekolah:
+        default_ttd_nama = selected_sekolah.nama_kepala_sekolah or 'Drs. H. Mulyadi, M.M'
+        default_ttd_nip = selected_sekolah.nip_kepala_sekolah or '19720412 199802 1 003'
+        default_ttd_jabatan = selected_sekolah.jabatan_kepala_sekolah or f"Kepala {selected_sekolah.nama_sekolah}"
     else:
-        default_ks_nama = 'Drs. H. Mulyadi, M.M'
-        default_ks_nip = '19720412 199802 1 003'
-        default_ks_jabatan = "Kepala Sekolah / Waka Kesiswaan"
+        default_ttd_nama = 'Drs. H. Mulyadi, M.M'
+        default_ttd_nip = '19720412 199802 1 003'
+        default_ttd_jabatan = "Kepala Sekolah / Waka Kesiswaan"
 
-    kepala_sekolah = request.GET.get('kepala_sekolah', '').strip() or default_ks_nama
-    kepala_sekolah_nip = (request.GET.get('kepala_sekolah_nip') or request.GET.get('nip_kepala_sekolah', '')).strip() or default_ks_nip
-    kepala_sekolah_jabatan = request.GET.get('kepala_sekolah_jabatan', '').strip() or default_ks_jabatan
+    kepala_sekolah = request.GET.get('kepala_sekolah', '').strip() or default_ttd_nama
+    kepala_sekolah_nip = (request.GET.get('kepala_sekolah_nip') or request.GET.get('nip_kepala_sekolah', '')).strip() or default_ttd_nip
+    kepala_sekolah_jabatan = request.GET.get('kepala_sekolah_jabatan', '').strip() or default_ttd_jabatan
     admin_nip = request.GET.get('admin_nip', '19850315 201001 1 012').strip()
 
     admin_qs = User.objects.filter(role=User.Role.ADMIN).order_by('first_name', 'username')
@@ -1356,8 +1531,8 @@ def _get_report_data(request):
             status_label = 'Di Bawah Target'
             status_color = 'red'
 
-        # Kriteria Anggota Kurang Aktif: persentase kehadiran di bawah 50% atau status UKT Kritis
-        is_kurang_aktif = (pct < 50) or (status_ukt == 'KRITIS')
+        # Anggota Kurang Aktif ditentukan secara resmi oleh penetapan Admin (bukan otomatis karena sakit/izin)
+        is_kurang_aktif = bool(m.is_kurang_aktif)
         pending_del = pending_delete_map.get(m.user_id)
 
         member_matrix.append({
@@ -1374,6 +1549,8 @@ def _get_report_data(request):
             'status_label': status_label,
             'status_color': status_color,
             'is_kurang_aktif': is_kurang_aktif,
+            'alasan_kurang_aktif': m.alasan_kurang_aktif,
+            'ditandai_kurang_aktif_oleh': m.ditandai_kurang_aktif_oleh,
             'pending_delete': pending_del,
             'has_pending_delete': bool(pending_del),
         })
@@ -1412,6 +1589,9 @@ def _get_report_data(request):
 
     available_years = list(range(today.year - 2, today.year + 2))
 
+    # Hitung apakah ada sesi yang memiliki foto dokumentasi kegiatan
+    has_session_photos = any(bool(s.foto_kegiatan) for s in sesi_qs)
+
     return {
         'periode_tipe': periode_tipe,
         'bulan': bulan,
@@ -1422,6 +1602,7 @@ def _get_report_data(request):
         'periode_label': periode_label,
         'periode_sub': periode_sub,
         'sesi_list': sesi_qs,
+        'has_session_photos': has_session_photos,
         'total_sesi': total_sesi,
         'total_pesilat': total_pesilat,
         'total_hadir': total_hadir,
@@ -1446,7 +1627,9 @@ def _get_report_data(request):
         'pelatih_nama': pelatih_nama,
         'pelatih_reg': pelatih_reg,
         'pelatih_jabatan': "Pelatih Utama Silat",
-        # Data Asal Sekolah & Tanda Tangan Kepala Sekolah
+        # Data Asal Sekolah & Tanda Tangan Pengesahan (Kepala Sekolah atau Pembina Pusat)
+        'ttd_mode': ttd_mode,
+        'perguruan_obj': perguruan_obj,
         'sekolah_list': sekolah_list,
         'selected_sekolah': str(selected_sekolah.id) if selected_sekolah else '',
         'selected_sekolah_obj': selected_sekolah,
@@ -1474,26 +1657,43 @@ def attendance_report_index(request):
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'save_kepala_sekolah':
-            sekolah_target_id = request.POST.get('sekolah_id') or request.POST.get('sekolah')
+            ttd_mode = request.POST.get('ttd_mode', 'sekolah').strip().lower()
             ks_nama = request.POST.get('kepala_sekolah', '').strip()
             ks_nip = request.POST.get('kepala_sekolah_nip', '').strip()
             ks_jabatan = request.POST.get('kepala_sekolah_jabatan', '').strip()
-            if sekolah_target_id:
-                target_sekolah = Sekolah.objects.filter(id=sekolah_target_id).first()
-                if target_sekolah:
-                    if ks_nama:
-                        target_sekolah.nama_kepala_sekolah = ks_nama
-                    if ks_nip:
-                        target_sekolah.nip_kepala_sekolah = ks_nip
-                    if ks_jabatan:
-                        target_sekolah.jabatan_kepala_sekolah = ks_jabatan
-                    target_sekolah.save()
-                    messages.success(
-                        request,
-                        f"Data tanda tangan Kepala Sekolah untuk {target_sekolah.nama_sekolah} berhasil diperbarui dan disimpan sebagai default!"
-                    )
+
+            if ttd_mode == 'perguruan':
+                from apps.core.models import Perguruan
+                perguruan = Perguruan.get_solo()
+                if ks_nama:
+                    perguruan.nama_pembina_pusat = ks_nama
+                if ks_nip:
+                    perguruan.nomor_induk_pembina_pusat = ks_nip
+                if ks_jabatan:
+                    perguruan.jabatan_pembina_pusat = ks_jabatan
+                perguruan.save()
+                messages.success(
+                    request,
+                    "Data tanda tangan Pembina Pusat Perguruan berhasil diperbarui dan disimpan sebagai default!"
+                )
             else:
-                messages.info(request, "Pilih salah satu sekolah terlebih dahulu untuk menyimpan data Kepala Sekolah default.")
+                sekolah_target_id = request.POST.get('sekolah_id') or request.POST.get('sekolah')
+                if sekolah_target_id:
+                    target_sekolah = Sekolah.objects.filter(id=sekolah_target_id).first()
+                    if target_sekolah:
+                        if ks_nama:
+                            target_sekolah.nama_kepala_sekolah = ks_nama
+                        if ks_nip:
+                            target_sekolah.nip_kepala_sekolah = ks_nip
+                        if ks_jabatan:
+                            target_sekolah.jabatan_kepala_sekolah = ks_jabatan
+                        target_sekolah.save()
+                        messages.success(
+                            request,
+                            f"Data tanda tangan Kepala Sekolah untuk {target_sekolah.nama_sekolah} berhasil diperbarui dan disimpan sebagai default!"
+                        )
+                else:
+                    messages.info(request, "Pilih salah satu sekolah terlebih dahulu untuk menyimpan data Kepala Sekolah default.")
 
         elif action == 'save_report_logos':
             from apps.core.models import Perguruan
@@ -1662,7 +1862,8 @@ def attendance_report_export_excel(request):
     ws1.cell(row=sign_row + 5, column=6, value=f"Reg. IPSI: {data['pelatih_reg']}").font = regular_font
 
     ws1.cell(row=sign_row + 4, column=10, value=data['kepala_sekolah_nama']).font = bold_font
-    ws1.cell(row=sign_row + 5, column=10, value=f"NIP. {data['kepala_sekolah_nip']}").font = regular_font
+    id_label = "Nomor Induk / Reg:" if data.get('ttd_mode') == 'perguruan' else "NIP."
+    ws1.cell(row=sign_row + 5, column=10, value=f"{id_label} {data['kepala_sekolah_nip']}").font = regular_font
 
     # Column Widths Auto-fit
     from openpyxl.utils import get_column_letter

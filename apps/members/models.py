@@ -70,6 +70,32 @@ class AnggotaProfile(models.Model):
         verbose_name="Status Keanggotaan"
     )
 
+    # Penetapan Status Kurang Aktif Mandiri oleh Admin
+    is_kurang_aktif = models.BooleanField(
+        default=False,
+        verbose_name="Ditandai Kurang Aktif oleh Admin",
+        help_text="Hanya dapat ditetapkan secara manual oleh Admin/Pembina Eskul dengan alasan yang jelas."
+    )
+    alasan_kurang_aktif = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name="Alasan Kurang Aktif",
+        help_text="Keterangan dan alasan jelas mengapa anggota ini dinyatakan kurang aktif oleh Admin."
+    )
+    ditandai_kurang_aktif_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='anggota_kurang_aktif_ditandai',
+        verbose_name="Ditandai Kurang Aktif Oleh"
+    )
+    waktu_kurang_aktif = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name="Waktu Penetapan Kurang Aktif"
+    )
+
     # Biometric Profile (face-api.js on-device neural network embedding)
     face_descriptor = models.JSONField(
         blank=True,
@@ -207,15 +233,26 @@ class PengajuanHapusAnggota(models.Model):
 class CertificateCustomization(models.Model):
     """
     Data kustomisasi sertifikat resmi per pengguna.
-    Memungkinkan Admin dan Pelatih mengedit judul, nomor, narasi prestasi, tanggal terbit,
-    serta tanda tangan penanggung jawab pada lembar sertifikat.
+    Mendukung dua jenis sertifikat:
+    - KEANGGOTAAN: Sertifikat Keanggotaan Resmi Pencak Silat
+    - KENAIKAN_SABUK: Sertifikat Ujian Kenaikan Sabuk (UKT) / Prestasi
     """
+    class JenisSertifikat(models.TextChoices):
+        KEANGGOTAAN = 'KEANGGOTAAN', 'Sertifikat Keanggotaan'
+        KENAIKAN_SABUK = 'KENAIKAN_SABUK', 'Sertifikat Kenaikan Sabuk'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.OneToOneField(
+    user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='certificate_custom',
+        related_name='certificates_custom',
         verbose_name="Pengguna Pemilik Sertifikat"
+    )
+    jenis = models.CharField(
+        max_length=20,
+        choices=JenisSertifikat.choices,
+        default=JenisSertifikat.KEANGGOTAAN,
+        verbose_name="Jenis Sertifikat"
     )
 
     # Identitas Surat / Nomor & Judul
@@ -254,7 +291,8 @@ class CertificateCustomization(models.Model):
     class Meta:
         verbose_name = "Kustomisasi Sertifikat"
         verbose_name_plural = "Daftar Kustomisasi Sertifikat"
+        unique_together = ('user', 'jenis')
 
     def __str__(self):
-        return f"Kustomisasi Sertifikat: {self.user.get_full_name() or self.user.username}"
+        return f"{self.get_jenis_display()} - {self.user.get_full_name() or self.user.username}"
 

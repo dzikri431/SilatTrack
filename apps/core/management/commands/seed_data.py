@@ -16,14 +16,12 @@ class Command(BaseCommand):
     def handle(self, *args, **kwargs):
         self.stdout.write("Menjalankan seed data SilatTrack...")
 
-        # 1. Tingkat Sabuk
+        # 1. Tingkat Sabuk (Putih, Hijau, Merah, Hitam)
         sabuk_data = [
             {"nama": "Putih", "urutan": 1, "hex": "#F8FAFC", "min": 75, "desc": "Tingkat dasar/pemula. Materi: Kuda-kuda, Pasang 1-4, Pola Langkah, Pukulan Dasar."},
-            {"nama": "Kuning", "urutan": 2, "hex": "#FACC15", "min": 75, "desc": "Tingkat pembinaan. Materi: Tangkisan luar/dalam, Elakan samping, Pukulan Bandul."},
-            {"nama": "Hijau", "urutan": 3, "hex": "#22C55E", "min": 80, "desc": "Tingkat menengah. Materi: Tendangan Sabit/Lurus/T, Tangkapan Bawah, Kuncian Ringan."},
-            {"nama": "Biru", "urutan": 4, "hex": "#3B82F6", "min": 80, "desc": "Tingkat mahir. Materi: Bantingan, Jatuhan, Hindaran Gunting, Sambung Rintis."},
-            {"nama": "Cokelat", "urutan": 5, "hex": "#854D0E", "min": 85, "desc": "Calon Pendekar. Materi: Jurus Senjata Golok/Toya IPSI, Tanding Pra-Kadet, Kepemimpinan."},
-            {"nama": "Hitam", "urutan": 6, "hex": "#0F172A", "min": 90, "desc": "Pendekar Muda / Pelatih Madya. Pembinaan mental spiritual, Wasit Juri, Kurikulum."},
+            {"nama": "Hijau", "urutan": 2, "hex": "#22C55E", "min": 80, "desc": "Tingkat pembinaan & teknik. Materi: Tangkisan, Elakan samping, Tendangan Sabit/Lurus/T, Sambung Rintis."},
+            {"nama": "Merah", "urutan": 3, "hex": "#EF4444", "min": 85, "desc": "Tingkat mahir & calon pendekar. Materi: Bantingan, Jatuhan, Hindaran Gunting, Jurus Baku IPSI, Tanding."},
+            {"nama": "Hitam", "urutan": 4, "hex": "#0F172A", "min": 90, "desc": "Pendekar Muda / Pelatih Madya. Pembinaan mental spiritual, Wasit Juri, Kurikulum Perguruan."},
         ]
 
         sabuk_objects = {}

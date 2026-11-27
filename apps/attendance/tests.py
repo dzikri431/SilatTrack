@@ -449,10 +449,20 @@ class AttendanceSystemTests(TestCase):
         self.assertEqual(response.context['kepala_sekolah_nama'], custom_kepsek)
         self.assertEqual(response.context['kepala_sekolah_nip'], custom_nip)
 
-        # Siswa tanpa kehadiran terdeteksi is_kurang_aktif = True
+        # Siswa yang belum ditandai manual oleh Admin berstatus is_kurang_aktif = False
         member_row = next((item for item in response.context['member_matrix'] if item['anggota'] == self.student), None)
         self.assertIsNotNone(member_row)
-        self.assertTrue(member_row['is_kurang_aktif'])
+        self.assertFalse(member_row['is_kurang_aktif'])
+
+        # Tandai sebagai kurang aktif oleh admin dengan alasan jelas
+        self.student.is_kurang_aktif = True
+        self.student.alasan_kurang_aktif = 'Alpa berulang kali tanpa kabar'
+        self.student.save()
+
+        response2 = self.client.get(url)
+        member_row2 = next((item for item in response2.context['member_matrix'] if item['anggota'] == self.student), None)
+        self.assertTrue(member_row2['is_kurang_aktif'])
+        self.assertEqual(member_row2['alasan_kurang_aktif'], 'Alpa berulang kali tanpa kabar')
 
         # Cek halaman print
         print_url = reverse('attendance:report_print') + f'?kepala_sekolah={custom_kepsek}&kepala_sekolah_nip={custom_nip}'

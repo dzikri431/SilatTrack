@@ -13,10 +13,10 @@ class CoreAndAuthTests(TestCase):
             urutan_tingkat=1,
             warna_hex='#FFFFFF'
         )
-        self.sabuk_kuning = TingkatSabuk.objects.create(
-            nama_sabuk='Kuning',
+        self.sabuk_hijau = TingkatSabuk.objects.create(
+            nama_sabuk='Hijau',
             urutan_tingkat=2,
-            warna_hex='#FACC15'
+            warna_hex='#22C55E'
         )
         self.user = User.objects.create_user(
             username='pesilat_core_test',
@@ -104,7 +104,7 @@ class CoreAndAuthTests(TestCase):
             'kelas_sekolah': 'XI RPL 1',
             'nisn': '999888777',
             'jenis_kelamin': 'L',
-            'sabuk_id': self.sabuk_kuning.id,
+            'sabuk_id': self.sabuk_hijau.id,
         }
         response = self.client.post(reverse('accounts:profile'), payload, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -114,7 +114,7 @@ class CoreAndAuthTests(TestCase):
         self.assertEqual(self.user.first_name, 'Pesilat Edit')
         self.assertEqual(self.user.phone_number, '089999888877')
         self.assertEqual(self.profile.kelas_sekolah, 'XI RPL 1')
-        self.assertEqual(self.profile.sabuk_saat_ini, self.sabuk_kuning)
+        self.assertEqual(self.profile.sabuk_saat_ini, self.sabuk_hijau)
 
     def test_password_change_flow(self):
         """Test changing password in profile"""
@@ -163,7 +163,7 @@ class CoreAndAuthTests(TestCase):
         self.client.login(username='pesilat_core_test', password='password123')
         response = self.client.get(reverse('schedule:schedule_list'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Jadwal Latihan Mingguan')
+        self.assertContains(response, 'Jadwal & Sesi Latihan')
 
     def test_student_dashboard_charts_rendered(self):
         """Pastikan data analitik dan elemen grafik persentase kehadiran tampil di dashboard siswa"""

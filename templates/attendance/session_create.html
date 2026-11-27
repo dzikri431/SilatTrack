@@ -6,9 +6,9 @@
 <div class="max-w-xl mx-auto space-y-6">
 
   <div>
-    <a href="{% url 'attendance:session_list' %}" class="inline-flex items-center gap-1 text-xs font-bold text-on-surface-variant hover:text-primary mb-2">
+    <a href="{% url 'schedule:schedule_list' %}" class="inline-flex items-center gap-1 text-xs font-bold text-on-surface-variant hover:text-primary mb-2">
       <span class="material-symbols-outlined text-sm">arrow_back</span>
-      <span>Kembali ke Daftar Sesi</span>
+      <span>Kembali ke Jadwal & Sesi</span>
     </a>
     <h2 class="text-2xl font-black text-on-surface">
       {% if request.user.is_admin_role %}
@@ -108,13 +108,13 @@
         }
       }" class="space-y-4">
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" x-data="{ tipeSesi: '{{ tipe_choices.0.0 }}' }">
           <!-- Tipe Sesi -->
           <div>
             <label for="id_tipe" class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5 ml-1">
               Tipe Sesi Latihan <span class="text-error">*</span>
             </label>
-            <select name="tipe_sesi" id="id_tipe" required class="w-full px-4 py-2.5 bg-surface-container-lowest border border-outline/40 focus:border-primary rounded-2xl text-xs font-semibold text-on-surface outline-none">
+            <select name="tipe_sesi" id="id_tipe" x-model="tipeSesi" required class="w-full px-4 py-2.5 bg-surface-container-lowest border border-outline/40 focus:border-primary rounded-2xl text-xs font-semibold text-on-surface outline-none">
               {% for val, label in tipe_choices %}
               <option value="{{ val }}">{{ label }}</option>
               {% endfor %}
@@ -132,6 +132,21 @@
               <option value="{{ j.id }}">{{ j.nama_jadwal }} ({{ j.get_hari_indeks_display }}, {{ j.jam_mulai|time:"H:i" }} WIB)</option>
               {% endfor %}
             </select>
+          </div>
+
+          <!-- Input Kolaborasi Bebas (Tampil jika tipe = KOLABORASI) -->
+          <div x-show="tipeSesi === 'KOLABORASI'" x-cloak class="sm:col-span-2 p-3.5 bg-primary-container/20 border border-primary/30 rounded-2xl space-y-1.5 animate-fadeIn">
+            <label for="id_kategori_kustom_sesi" class="block text-xs font-bold text-primary uppercase tracking-wider">
+              Nama Kolaborasi Kategori Bebas <span class="text-error">*</span>
+            </label>
+            <input 
+              type="text" 
+              name="nama_kategori_kustom" 
+              id="id_kategori_kustom_sesi" 
+              placeholder="Contoh: Fisik & Sparing, Kuda-kuda + Jurus Baku + Pasang"
+              class="w-full px-4 py-2.5 bg-surface-container-lowest border border-primary/40 focus:border-primary rounded-xl text-xs font-medium text-on-surface outline-none"
+            >
+            <p class="text-[11px] text-on-surface-variant">Admin atau pelatih bebas menentukan nama kolaborasi materi latihan sesuai kebutuhan.</p>
           </div>
         </div>
 

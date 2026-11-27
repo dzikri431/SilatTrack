@@ -81,12 +81,12 @@
         </button>
 
         <!-- Quick Edit Modal Trigger -->
-        <button onclick="document.getElementById('editKsModal').classList.remove('hidden')" class="px-3.5 py-2 rounded-full border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs" title="Ubah data tanda tangan Kepala Sekolah secara instan di lembar cetak ini">
+        <button onclick="document.getElementById('editKsModal').classList.remove('hidden')" class="px-3.5 py-2 rounded-full border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs" title="Ubah data tanda tangan pengesahan secara instan di lembar cetak ini">
           <span class="material-symbols-outlined text-base">edit</span>
-          <span>Edit TTD Kepala Sekolah</span>
+          <span>Edit TTD {% if ttd_mode == 'perguruan' %}Pembina Pusat{% else %}Kepala Sekolah{% endif %}</span>
         </button>
 
-        <a href="{% url 'attendance:report_export_excel' %}?periode_tipe={{ periode_tipe }}&bulan={{ bulan }}&tahun={{ tahun }}{% if selected_sekolah %}&sekolah={{ selected_sekolah }}{% endif %}&admin_id={{ admin_id }}&pelatih_id={{ pelatih_id }}&kepala_sekolah={{ kepala_sekolah_nama|urlencode }}&kepala_sekolah_nip={{ kepala_sekolah_nip|urlencode }}&kepala_sekolah_jabatan={{ kepala_sekolah_jabatan|urlencode }}" class="px-4 py-2 rounded-full border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-all flex items-center gap-1.5">
+        <a href="{% url 'attendance:report_export_excel' %}?periode_tipe={{ periode_tipe }}&bulan={{ bulan }}&tahun={{ tahun }}{% if selected_sekolah %}&sekolah={{ selected_sekolah }}{% endif %}&ttd_mode={{ ttd_mode }}&admin_id={{ admin_id }}&pelatih_id={{ pelatih_id }}&kepala_sekolah={{ kepala_sekolah_nama|urlencode }}&kepala_sekolah_nip={{ kepala_sekolah_nip|urlencode }}&kepala_sekolah_jabatan={{ kepala_sekolah_jabatan|urlencode }}" class="px-4 py-2 rounded-full border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-all flex items-center gap-1.5">
           <span class="material-symbols-outlined text-base">table_view</span>
           <span>Unduh Excel</span>
         </a>
@@ -104,7 +104,7 @@
       <div class="flex items-center justify-between pb-3 border-b border-gray-200">
         <h3 class="font-extrabold text-base text-gray-900 flex items-center gap-2">
           <span class="material-symbols-outlined text-[#8A1C14]">edit_document</span>
-          <span>Edit Tanda Tangan Kepala Sekolah</span>
+          <span>Edit Tanda Tangan {% if ttd_mode == 'perguruan' %}Pembina Pusat Perguruan{% else %}Kepala Sekolah{% endif %}</span>
         </h3>
         <button type="button" onclick="document.getElementById('editKsModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-700">
           <span class="material-symbols-outlined">close</span>
@@ -117,11 +117,11 @@
           <input type="text" id="inputModalKsJabatan" value="{{ kepala_sekolah_jabatan|default:'Kepala Sekolah' }}" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs font-semibold focus:outline-[#8A1C14]">
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nama Kepala Sekolah</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nama Penandatangan</label>
           <input type="text" id="inputModalKsNama" value="{{ kepala_sekolah_nama }}" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs font-semibold focus:outline-[#8A1C14]">
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">NIP Kepala Sekolah</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">{% if ttd_mode == 'perguruan' %}Nomor Induk / Registrasi Pusat{% else %}NIP Kepala Sekolah{% endif %}</label>
           <input type="text" id="inputModalKsNip" value="{{ kepala_sekolah_nip }}" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs font-semibold font-mono focus:outline-[#8A1C14]">
         </div>
       </div>
@@ -257,18 +257,30 @@
     <!-- Kop Surat Resmi (Format Standar Sekolah & Perguruan Silat) -->
     <div class="border-b-4 border-double border-gray-900 pb-4 mb-6">
       <div class="flex items-center justify-between gap-4">
-        <!-- Logo Kiri: Logo Sekolah Mitra (Sistem atau Manual) -->
+        <!-- Logo Kiri: Logo Sekolah Mitra atau Logo Perguruan (Sistem atau Manual) -->
         <div id="kopLogoSekolahWrapper" class="w-20 h-20 flex-shrink-0 flex items-center justify-center bg-white border border-gray-300 rounded-2xl p-1 shadow-2xs overflow-hidden">
           <img 
             id="kopLogoSekolahImg" 
-            src="{% if selected_sekolah_obj and selected_sekolah_obj.logo_sekolah %}{{ selected_sekolah_obj.logo_sekolah.url }}{% else %}{% static 'img/default_sekolah_logo.svg' %}{% endif %}" 
-            alt="Logo Sekolah Mitra" 
+            src="{% if ttd_mode == 'perguruan' %}{% if perguruan_info and perguruan_info.logo_perguruan %}{{ perguruan_info.logo_perguruan.url }}{% else %}{% static 'img/default_perguruan_logo.svg' %}{% endif %}{% elif selected_sekolah_obj and selected_sekolah_obj.logo_sekolah %}{{ selected_sekolah_obj.logo_sekolah.url }}{% else %}{% static 'img/default_sekolah_logo.svg' %}{% endif %}" 
+            alt="Logo Sekolah / Perguruan" 
             class="w-full h-full object-contain"
           >
         </div>
 
         <!-- Teks Kop Surat -->
         <div class="text-center flex-1">
+          {% if ttd_mode == 'perguruan' %}
+          <h4 class="text-xs font-bold tracking-widest uppercase text-gray-700">DEWAN PIMPINAN PUSAT / PADEPOKAN AGUNG</h4>
+          <h2 id="kopSekolahNamaText" class="text-lg sm:text-xl font-extrabold uppercase text-gray-950 tracking-tight">
+            {{ perguruan_info.nama_perguruan|default:"PERGURUAN PENCAK SILAT INDONESIA" }}
+          </h2>
+          <p class="text-xs font-semibold text-gray-800">
+            Pusat Pelaporan Presensi & Evaluasi Pembinaan Prestasi Atlet Pesilat Se-Wilayah
+          </p>
+          <p class="text-[11px] text-gray-600 mt-0.5">
+            {{ perguruan_info.alamat_pusat|default:'Sekretariat Pusat Dewan Pendekar Pencak Silat' }} • Telepon: {{ perguruan_info.kontak|default:'(021) 8876-5432' }}
+          </p>
+          {% else %}
           <h4 class="text-xs font-bold tracking-widest uppercase text-gray-700">PEMERINTAH DAERAH PROVINSI / DINAS PENDIDIKAN</h4>
           <h2 id="kopSekolahNamaText" class="text-lg sm:text-xl font-extrabold uppercase text-gray-950 tracking-tight">
             {% if selected_sekolah %}{{ sekolah_nama }}{% else %}EKSTRAKURIKULER PENCAK SILAT "{{ perguruan_info.singkatan|default:'SILATTRACK' }}"{% endif %}
@@ -279,6 +291,7 @@
           <p class="text-[11px] text-gray-600 mt-0.5">
             {% if selected_sekolah and sekolah_alamat %}{{ sekolah_alamat }}{% else %}{{ perguruan_info.alamat_pusat|default:'Sekretariat Dojo / Ruang Pembina Eskul' }} • Telepon: {{ perguruan_info.kontak|default:'(021) 8876-5432' }}{% endif %}
           </p>
+          {% endif %}
         </div>
 
         <!-- Logo Kanan: Logo Perguruan Pencak Silat (Sistem atau Manual) -->
@@ -500,7 +513,7 @@
     <div class="page-break-inside-avoid my-6">
       <div class="flex items-center justify-between mb-2">
         <h4 class="text-xs font-black uppercase tracking-wider text-gray-900">
-          3. Dokumentasi Visual Kegiatan Sesi Latihan
+          3. Lampiran Dokumentasi Kegiatan Saat Latihan
         </h4>
         <span class="text-[11px] text-gray-500">Bukti Pelaksanaan Resmi Eskul</span>
       </div>
@@ -530,9 +543,18 @@
         {% endif %}
         {% endfor %}
       </div>
-      {% with has_any_photo=False %}
-      {% for s in sesi_list %}{% if s.foto_kegiatan %}{% with has_any_photo=True %}{% endwith %}{% endif %}{% endfor %}
-      {% endwith %}
+      
+      <!-- Placeholder Informasi jika belum ada foto yang diunggah -->
+      {% if not has_session_photos %}
+      <div class="p-4 rounded-xl border border-dashed border-gray-300 bg-gray-50/60 text-center">
+        <p class="text-xs font-semibold text-gray-600">
+          Belum ada foto dokumentasi kegiatan yang diunggah untuk sesi latihan pada periode ini.
+        </p>
+        <p class="text-[10px] text-gray-500 mt-0.5">
+          Foto dokumentasi dapat diunggah melalui menu <strong>Detail Sesi Latihan</strong> atau pada formulir sesi.
+        </p>
+      </div>
+      {% endif %}
     </div>
 
     <!-- Lembar Pengesahan Tanda Tangan Resmi (3 Kolom) -->
@@ -562,14 +584,14 @@
           <p class="text-[10px] text-gray-500">Reg. IPSI: {{ pelatih_reg }}</p>
         </div>
 
-        <!-- Kolom 3: Kepala Sekolah -->
+        <!-- Kolom 3: Kepala Sekolah atau Pembina Pusat Perguruan -->
         <div>
           <p class="font-semibold text-gray-700">Mengetahui,<br><span id="print-ks-jabatan">{{ kepala_sekolah_jabatan|default:"Kepala Sekolah" }}</span>,</p>
           <div class="h-16 flex items-center justify-center">
             <!-- Space for stamp & signature -->
           </div>
           <p class="font-bold text-gray-950 underline" id="print-ks-nama">{{ kepala_sekolah_nama }}</p>
-          <p class="text-[10px] text-gray-500">NIP. <span id="print-ks-nip">{{ kepala_sekolah_nip }}</span></p>
+          <p class="text-[10px] text-gray-500"><span id="print-ks-idlabel">{% if ttd_mode == 'perguruan' %}No. Reg.{% else %}NIP.{% endif %}</span> <span id="print-ks-nip">{{ kepala_sekolah_nip }}</span></p>
         </div>
       </div>
     </div>

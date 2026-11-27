@@ -4,6 +4,7 @@ from django.views.decorators.http import require_POST
 from django.contrib import messages
 from .models import JadwalLatihan
 from apps.core.models import Sekolah
+from apps.attendance.models import SesiLatihan
 
 
 
@@ -30,10 +31,21 @@ def schedule_list(request):
         ).select_related('dibuat_oleh').order_by('hari_indeks', 'jam_mulai')
         pending_schedules = JadwalLatihan.objects.none()
 
+    # Query sesi latihan agar terintegrasi langsung di menu Jadwal
+    sesi_qs = SesiLatihan.objects.all().select_related('pelatih', 'jadwal').order_by('-tanggal', '-jam_buka')
+    if user.is_anggota_role:
+        sesi_qs = sesi_qs.filter(status_persetujuan=SesiLatihan.StatusPersetujuanSesi.DISETUJUI)
+
+    sesi_aktif = sesi_qs.filter(status=SesiLatihan.StatusSesi.DIBUKA)
+    sesi_riwayat = sesi_qs.exclude(status=SesiLatihan.StatusSesi.DIBUKA)[:10]
+
     context = {
         'jadwal_list': jadwal_list,
         'pending_schedules': pending_schedules,
         'total_pending': pending_schedules.count(),
+        'sesi_aktif': sesi_aktif,
+        'sesi_riwayat': sesi_riwayat,
+        'total_sesi_aktif': sesi_aktif.count(),
     }
     return render(request, 'schedule/schedule_list.html', context)
 
@@ -46,6 +58,8 @@ def schedule_create(request):
 
     if request.method == 'POST':
         nama_jadwal = request.POST.get('nama_jadwal', '').strip()
+        kategori = request.POST.get('kategori', JadwalLatihan.KategoriJadwal.REGULER)
+        nama_kategori_kustom = request.POST.get('nama_kategori_kustom', '').strip()
         hari_indeks = request.POST.get('hari_indeks')
         jam_mulai = request.POST.get('jam_mulai')
         jam_selesai = request.POST.get('jam_selesai')
@@ -59,6 +73,7 @@ def schedule_create(request):
             messages.error(request, "Mohon lengkapi semua kolom wajib (*).")
             return render(request, 'schedule/schedule_create.html', {
                 'hari_choices': JadwalLatihan.Hari.choices,
+                'kategori_choices': JadwalLatihan.KategoriJadwal.choices,
                 'sekolah_list': sekolah_list,
                 'form_data': request.POST,
             })
@@ -67,6 +82,8 @@ def schedule_create(request):
             # Jika Admin yang membuat, langsung disetujui & aktif
             jadwal = JadwalLatihan.objects.create(
                 nama_jadwal=nama_jadwal,
+                kategori=kategori,
+                nama_kategori_kustom=nama_kategori_kustom if kategori == JadwalLatihan.KategoriJadwal.KOLABORASI else None,
                 hari_indeks=hari_indeks,
                 jam_mulai=jam_mulai,
                 jam_selesai=jam_selesai,
@@ -84,6 +101,8 @@ def schedule_create(request):
             # Jika Pelatih yang mengajukan, butuh persetujuan Admin
             jadwal = JadwalLatihan.objects.create(
                 nama_jadwal=nama_jadwal,
+                kategori=kategori,
+                nama_kategori_kustom=nama_kategori_kustom if kategori == JadwalLatihan.KategoriJadwal.KOLABORASI else None,
                 hari_indeks=hari_indeks,
                 jam_mulai=jam_mulai,
                 jam_selesai=jam_selesai,
@@ -102,6 +121,7 @@ def schedule_create(request):
     sekolah_list = Sekolah.objects.filter(is_aktif=True).order_by('nama_sekolah')
     return render(request, 'schedule/schedule_create.html', {
         'hari_choices': JadwalLatihan.Hari.choices,
+        'kategori_choices': JadwalLatihan.KategoriJadwal.choices,
         'sekolah_list': sekolah_list,
     })
 

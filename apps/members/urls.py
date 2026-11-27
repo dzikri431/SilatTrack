@@ -13,6 +13,7 @@ urlpatterns = [
     path('<uuid:user_id>/certificate/save/', views.member_certificate_save, name='certificate_save'),
     path('<uuid:user_id>/edit/', views.member_edit, name='member_edit'),
     path('<uuid:user_id>/delete/', views.member_delete, name='member_delete'),
+    path('<uuid:user_id>/set-kurang-aktif/', views.set_member_kurang_aktif, name='set_member_kurang_aktif'),
     path('<uuid:user_id>/reset-face/', views.reset_face_registration, name='reset_face_registration'),
     path('delete-request/<uuid:request_id>/approve/', views.approve_delete_request, name='approve_delete_request'),
     path('transparansi-wali/', views.public_parent_portal, name='public_parent_portal'),
