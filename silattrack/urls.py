@@ -16,8 +16,11 @@ urlpatterns = [
 ]
 
 from django.views.static import serve
+from django.views.generic import TemplateView
 from django.urls import re_path
 
 urlpatterns += [
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    path('manifest.json', TemplateView.as_view(template_name='manifest.json', content_type='application/manifest+json'), name='pwa_manifest'),
+    path('sw.js', TemplateView.as_view(template_name='sw.js', content_type='application/javascript'), name='pwa_sw'),
 ]
