@@ -143,7 +143,85 @@
   </style>
   {% block extra_head %}{% endblock %}
 </head>
-<body x-data class="h-full flex flex-col font-sans text-on-surface bg-surface antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body x-data="{
+  splashActive: !sessionStorage.getItem('silattrack_splash_shown'),
+  initSplash() {
+    if (this.splashActive) {
+      setTimeout(() => {
+        this.splashActive = false;
+        sessionStorage.setItem('silattrack_splash_shown', 'true');
+      }, 1600);
+    }
+  }
+}" x-init="initSplash()" class="h-full flex flex-col font-sans text-on-surface bg-surface antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+
+  <!-- ==================== CINEMATIC SPLASH SCREEN SILATTRACK ==================== -->
+  <div 
+    x-show="splashActive"
+    x-transition:leave="transition ease-out duration-700"
+    x-transition:leave-start="opacity-100 scale-100"
+    x-transition:leave-end="opacity-0 scale-105 pointer-events-none"
+    class="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none"
+    style="background: radial-gradient(circle at center, #8A1C14 0%, #460905 55%, #180201 100%);"
+    id="silattrack-splash-screen"
+  >
+    <!-- Background Martial Glow Effects -->
+    <div class="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-amber-500/15 blur-3xl pointer-events-none animate-pulse"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-primary-container/20 blur-3xl pointer-events-none animate-pulse"></div>
+
+    <!-- Center Content -->
+    <div class="relative z-10 flex flex-col items-center text-center px-6 max-w-sm">
+      
+      <!-- Glowing Animated Emblem / Logo -->
+      <div class="relative mb-6">
+        <!-- Outer Rotating Rings -->
+        <div class="absolute -inset-3 rounded-full border border-amber-400/40 border-dashed animate-spin" style="animation-duration: 12s;"></div>
+        <div class="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-amber-400/30 to-red-600/40 blur-sm animate-pulse"></div>
+        
+        <!-- Logo Container -->
+        <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-2.5 shadow-2xl border-2 border-amber-400/60 flex items-center justify-center transform transition-transform hover:scale-105">
+          {% if perguruan_info and perguruan_info.logo_perguruan %}
+          <img src="{{ perguruan_info.logo_perguruan.url }}" alt="{{ perguruan_info.nama_perguruan }}" class="w-full h-full object-contain drop-shadow-md">
+          {% else %}
+          <img src="{% static 'img/default_perguruan_logo.svg' %}" alt="Logo Perguruan" class="w-full h-full object-contain drop-shadow-md">
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- App Title & Identity -->
+      <h1 class="text-3xl sm:text-4xl font-black text-white tracking-wider drop-shadow-md font-sans">
+        {{ perguruan_info.singkatan|default:"SilatTrack" }}
+      </h1>
+      
+      <p class="text-xs sm:text-sm font-bold text-amber-200 mt-1 uppercase tracking-widest drop-shadow">
+        {{ perguruan_info.nama_perguruan|default:"Sistem Presensi & Evaluasi Pendekar" }}
+      </p>
+
+      {% if perguruan_info.semboyan %}
+      <p class="text-[11px] italic text-white/70 mt-2 font-medium px-4">
+        "{{ perguruan_info.semboyan }}"
+      </p>
+      {% endif %}
+
+      <!-- Loading Indicator / Progress -->
+      <div class="mt-8 flex flex-col items-center gap-2.5 w-48">
+        <div class="w-full h-1.5 rounded-full bg-black/40 overflow-hidden border border-white/10 p-0.5">
+          <div class="h-full rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 animate-[pulse_1s_ease-in-out_infinite]" style="width: 100%;"></div>
+        </div>
+        <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-widest font-extrabold text-amber-300/80">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+          <span>Menyiapkan Sistem Pendekar...</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Bottom Footer Tagline -->
+    <div class="absolute bottom-6 text-center text-[10px] text-white/40 uppercase tracking-widest font-bold">
+      Pencak Silat Digital Platform &copy; 2026
+    </div>
+  </div>
+  <!-- ==================== END SPLASH SCREEN ==================== -->
 
   {% if not request.user.is_admin_role and not request.user.is_pelatih_role %}
   <!-- Top App Bar (Material 3) — only for anggota / unauthenticated -->
