@@ -64,8 +64,16 @@ def _do_login(request, expected_role, template_name, role_label):
             elif user.role != expected_role:
                 messages.error(request, f"Akun ini bukan akun {role_label}.")
                 return render(request, template_name)
+            is_first_login = (user.last_login is None)
             login(request, user)
-            messages.success(request, f"Selamat datang kembali, Pendekar {user.get_full_name() or user.username}!")
+            request.session['just_logged_in'] = True
+            request.session['is_first_login'] = is_first_login
+            
+            user_display_name = user.get_full_name() or user.username
+            if is_first_login:
+                messages.success(request, f"Selamat Datang Pendekar {user_display_name} di SilatTrack!")
+            else:
+                messages.success(request, f"Selamat datang kembali, Pendekar {user_display_name}!")
             return redirect('core:dashboard')
         else:
             messages.error(request, "Username atau kata sandi yang kamu masukkan salah.")
