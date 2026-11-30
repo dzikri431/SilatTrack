@@ -150,7 +150,7 @@
       setTimeout(() => {
         this.splashActive = false;
         sessionStorage.setItem('silattrack_splash_shown', 'true');
-      }, 3000);
+      }, 10000);
     }
   }
 }" x-init="initSplash()" class="h-full flex flex-col font-sans text-on-surface bg-surface antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -204,7 +204,7 @@
       {% endif %}
 
       <!-- Loading Indicator / Progress -->
-      <div class="mt-8 flex flex-col items-center gap-2.5 w-48">
+      <div class="mt-8 flex flex-col items-center gap-2.5 w-56">
         <div class="w-full h-1.5 rounded-full bg-black/40 overflow-hidden border border-white/10 p-0.5">
           <div class="h-full rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 animate-[pulse_1s_ease-in-out_infinite]" style="width: 100%;"></div>
         </div>
@@ -212,6 +212,14 @@
           <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
           <span>Menyiapkan Sistem Pendekar...</span>
         </div>
+        <!-- Tombol Lewati / Skip jika user ingin langsung masuk -->
+        <button 
+          type="button" 
+          @click="splashActive = false; sessionStorage.setItem('silattrack_splash_shown', 'true')"
+          class="mt-2 text-[11px] text-white/50 hover:text-white underline underline-offset-4 transition-colors font-medium cursor-pointer"
+        >
+          Lewati Intro &rarr;
+        </button>
       </div>
 
     </div>
