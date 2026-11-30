@@ -868,3 +868,197 @@ def my_certificate(request):
     return redirect('members:certificate', user_id=request.user.id)
 
 
+@login_required
+def export_member_accounts_excel(request):
+    """
+    Ekspor seluruh data akun pengguna dan anggota ke file Excel (.xlsx)
+    Hanya dapat diakses oleh Admin atau Pelatih.
+    """
+    if not (request.user.is_admin_role or request.user.is_pelatih_role):
+        messages.error(request, "Akses ditolak. Fitur ekspor Excel akun hanya untuk Admin atau Pelatih.")
+        return redirect('members:member_list')
+
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    from django.http import HttpResponse
+
+    wb = openpyxl.Workbook()
+
+    # Styling Palette (Tema SilatTrack: Maroon & Gold)
+    HEADER_FILL = PatternFill(start_color='8A1C14', end_color='8A1C14', fill_type='solid')
+    HEADER_FONT = Font(name='Calibri', size=11, bold=True, color='FFFFFF')
+    TITLE_FONT = Font(name='Calibri', size=14, bold=True, color='8A1C14')
+    SUBTITLE_FONT = Font(name='Calibri', size=10, italic=True, color='555555')
+    REGULAR_FONT = Font(name='Calibri', size=10)
+
+    THIN_BORDER = Border(
+        left=Side(style='thin', color='CCCCCC'),
+        right=Side(style='thin', color='CCCCCC'),
+        top=Side(style='thin', color='CCCCCC'),
+        bottom=Side(style='thin', color='CCCCCC')
+    )
+    ZEBRA_FILL = PatternFill(start_color='FDF7F6', end_color='FDF7F6', fill_type='solid')
+
+    # SHEET 1: SEMUA AKUN PENGGUNA
+    ws1 = wb.active
+    ws1.title = 'Semua Akun Pengguna'
+    ws1['A1'] = 'SILATTRACK - DAFTAR AKUN PENGGUNA SISTEM'
+    ws1['A1'].font = TITLE_FONT
+    ws1['A2'] = f'Waktu Ekspor: {timezone.now().strftime("%d-%m-%Y %H:%M")} | Ekstrakurikuler Pencak Silat SMK Antartika 1'
+    ws1['A2'].font = SUBTITLE_FONT
+
+    headers1 = ['No', 'Username', 'Nama Lengkap', 'Peran (Role)', 'NIS / No. Induk', 'Kelas', 'Tingkat Sabuk', 'No. HP / WhatsApp', 'Status Akun']
+    ws1.append([])
+    ws1.append(headers1)
+
+    for col_idx, h in enumerate(headers1, 1):
+        cell = ws1.cell(row=4, column=col_idx)
+        cell.fill = HEADER_FILL
+        cell.font = HEADER_FONT
+        cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+    row_num = 1
+    for u in User.objects.all().order_by('role', 'username'):
+        profile = getattr(u, 'anggota_profile', None)
+        nis = profile.nisn if profile else '-'
+        kelas = profile.kelas_sekolah if profile else '-'
+        sabuk = profile.sabuk_saat_ini.nama_sabuk if (profile and profile.sabuk_saat_ini) else '-'
+        hp = u.phone_number or (profile.no_hp_wali if profile else '') or '-'
+        status = 'Aktif' if u.is_active else 'Nonaktif'
+        
+        ws1.append([
+            row_num,
+            u.username,
+            u.get_full_name() or u.username,
+            u.get_role_display(),
+            nis,
+            kelas,
+            sabuk,
+            hp,
+            status
+        ])
+        current_row = 4 + row_num
+        for c_idx in range(1, len(headers1) + 1):
+            cell = ws1.cell(row=current_row, column=c_idx)
+            cell.font = REGULAR_FONT
+            cell.border = THIN_BORDER
+            if row_num % 2 == 0:
+                cell.fill = ZEBRA_FILL
+            if c_idx in [1, 5, 6, 7, 9]:
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            else:
+                cell.alignment = Alignment(vertical='center')
+        row_num += 1
+
+    # SHEET 2: DATA ANGGOTA PESILAT
+    ws2 = wb.create_sheet(title='Data Anggota Pesilat')
+    ws2['A1'] = 'SILATTRACK - DATA ANGGOTA & SISWA PESILAT'
+    ws2['A1'].font = TITLE_FONT
+    ws2['A2'] = f'Total Anggota: {AnggotaProfile.objects.count()} Pesilat | Terurut Berdasarkan NIS'
+    ws2['A2'].font = SUBTITLE_FONT
+
+    headers2 = ['No', 'NIS', 'Nama Lengkap', 'Username', 'Kelas', 'Tingkat Sabuk', 'Jenis Kelamin', 'Kategori Fokus', 'No. HP Wali', 'Status Keanggotaan']
+    ws2.append([])
+    ws2.append(headers2)
+
+    for col_idx, h in enumerate(headers2, 1):
+        cell = ws2.cell(row=4, column=col_idx)
+        cell.fill = HEADER_FILL
+        cell.font = HEADER_FONT
+        cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+    row_num2 = 1
+    for p in AnggotaProfile.objects.select_related('user', 'sabuk_saat_ini', 'kategori_fokus').order_by('nisn'):
+        u = p.user
+        sabuk = p.sabuk_saat_ini.nama_sabuk if p.sabuk_saat_ini else 'Sabuk Putih'
+        kat = p.kategori_fokus.nama if p.kategori_fokus else 'Belum Diatur'
+        jk = 'Laki-laki' if p.jenis_kelamin == 'L' else ('Perempuan' if p.jenis_kelamin == 'P' else '-')
+        hp_wali = p.no_hp_wali or u.phone_number or '-'
+        
+        ws2.append([
+            row_num2,
+            p.nisn or '-',
+            u.get_full_name() or u.username,
+            u.username,
+            p.kelas_sekolah or '-',
+            sabuk,
+            jk,
+            kat,
+            hp_wali,
+            p.get_status_keanggotaan_display()
+        ])
+        current_row2 = 4 + row_num2
+        for c_idx in range(1, len(headers2) + 1):
+            cell = ws2.cell(row=current_row2, column=c_idx)
+            cell.font = REGULAR_FONT
+            cell.border = THIN_BORDER
+            if row_num2 % 2 == 0:
+                cell.fill = ZEBRA_FILL
+            if c_idx in [1, 2, 5, 6, 7, 10]:
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            else:
+                cell.alignment = Alignment(vertical='center')
+        row_num2 += 1
+
+    # SHEET 3: TIM PEMBINA & PELATIH
+    ws3 = wb.create_sheet(title='Pembina & Pelatih')
+    ws3['A1'] = 'SILATTRACK - TIM PEMBINA & PELATIH ESKUL'
+    ws3['A1'].font = TITLE_FONT
+    ws3['A2'] = 'Akun Pembina, Pelatih Kepala, dan Asisten Pelatih (ASPEL)'
+    ws3['A2'].font = SUBTITLE_FONT
+
+    headers3 = ['No', 'Username', 'Nama Lengkap', 'Jabatan / Peran', 'No. WhatsApp', 'Status Akun']
+    ws3.append([])
+    ws3.append(headers3)
+
+    for col_idx, h in enumerate(headers3, 1):
+        cell = ws3.cell(row=4, column=col_idx)
+        cell.fill = HEADER_FILL
+        cell.font = HEADER_FONT
+        cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+    row_num3 = 1
+    for u in User.objects.filter(role__in=['ADMIN', 'PELATIH']).order_by('role', 'username'):
+        ws3.append([
+            row_num3,
+            u.username,
+            u.get_full_name() or u.username,
+            u.get_role_display(),
+            u.phone_number or '-',
+            'Aktif' if u.is_active else 'Nonaktif'
+        ])
+        current_row3 = 4 + row_num3
+        for c_idx in range(1, len(headers3) + 1):
+            cell = ws3.cell(row=current_row3, column=c_idx)
+            cell.font = REGULAR_FONT
+            cell.border = THIN_BORDER
+            if row_num3 % 2 == 0:
+                cell.fill = ZEBRA_FILL
+            if c_idx in [1, 5, 6]:
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            else:
+                cell.alignment = Alignment(vertical='center')
+        row_num3 += 1
+
+    # Auto-adjust column width
+    for sheet in [ws1, ws2, ws3]:
+        sheet.row_dimensions[4].height = 26
+        for col in sheet.columns:
+            max_len = 0
+            col_letter = get_column_letter(col[0].column)
+            for cell in col:
+                val_str = str(cell.value or '')
+                if cell.row < 4:
+                    continue
+                if len(val_str) > max_len:
+                    max_len = len(val_str)
+            sheet.column_dimensions[col_letter].width = max(max_len + 4, 12)
+
+    filename = f"Data_Akun_SilatTrack_{timezone.now().strftime('%Y%m%d')}.xlsx"
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    wb.save(response)
+    return response
+
+

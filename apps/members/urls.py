@@ -5,6 +5,7 @@ app_name = 'members'
 
 urlpatterns = [
     path('', views.member_list, name='member_list'),
+    path('export-excel/', views.export_member_accounts_excel, name='export_accounts_excel'),
     path('my-card/', views.my_id_card, name='my_id_card'),
     path('my-certificate/', views.my_certificate, name='my_certificate'),
     path('<uuid:user_id>/', views.member_detail, name='member_detail'),
