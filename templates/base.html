@@ -213,20 +213,106 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body x-data="{
-  splashActive: !sessionStorage.getItem('silattrack_splash_shown'),
-  initSplash() {
-    if (this.splashActive) {
+  introStage: !sessionStorage.getItem('silattrack_splash_shown') ? 'welcome' : 'done',
+  initIntro() {
+    if (this.introStage === 'welcome') {
+      // Fase 1: Animasi Sambutan Pembuka (Welcome Intro) 2.5 detik
       setTimeout(() => {
-        this.splashActive = false;
-        sessionStorage.setItem('silattrack_splash_shown', 'true');
-      }, 10000);
+        if (this.introStage === 'welcome') {
+          this.introStage = 'splash';
+          // Fase 2: Splash Screen (Loading & Identitas SilatTrack) 4.5 detik
+          setTimeout(() => {
+            if (this.introStage === 'splash') {
+              this.finishIntro();
+            }
+          }, 4500);
+        }
+      }, 2500);
     }
+  },
+  skipToSplash() {
+    this.introStage = 'splash';
+    setTimeout(() => {
+      if (this.introStage === 'splash') {
+        this.finishIntro();
+      }
+    }, 4500);
+  },
+  finishIntro() {
+    this.introStage = 'done';
+    sessionStorage.setItem('silattrack_splash_shown', 'true');
   }
-}" x-init="initSplash()" class="h-full flex flex-col font-sans text-on-surface bg-surface antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+}" x-init="initIntro()" class="h-full flex flex-col font-sans text-on-surface bg-surface antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 
-  <!-- ==================== CINEMATIC SPLASH SCREEN SILATTRACK ==================== -->
+  <!-- ==================== FASE 1: CINEMATIC WELCOME INTRO ==================== -->
   <div 
-    x-show="splashActive"
+    x-show="introStage === 'welcome'"
+    x-transition:enter="transition ease-out duration-500"
+    x-transition:enter-start="opacity-0 scale-95"
+    x-transition:enter-end="opacity-100 scale-100"
+    x-transition:leave="transition ease-out duration-700"
+    x-transition:leave-start="opacity-100 scale-100"
+    x-transition:leave-end="opacity-0 scale-105 pointer-events-none"
+    class="fixed inset-0 z-[10000] flex flex-col items-center justify-center overflow-hidden select-none"
+    style="background: radial-gradient(circle at center, #1c0201 0%, #0d0101 60%, #000000 100%);"
+    id="silattrack-welcome-intro"
+  >
+    <!-- Background Ambient Glow -->
+    <div class="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-amber-500/20 blur-3xl pointer-events-none animate-pulse"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-red-700/20 blur-3xl pointer-events-none animate-pulse"></div>
+
+    <div class="relative z-10 flex flex-col items-center text-center px-6 max-w-sm">
+      <!-- Icon Sambutan Pencak Silat -->
+      <div class="relative mb-5">
+        <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-tr from-amber-400/20 to-red-600/30 border-2 border-amber-400/60 p-4 flex items-center justify-center shadow-2xl backdrop-blur-md">
+          <span class="material-symbols-outlined text-4xl sm:text-5xl text-amber-300 animate-pulse" style="font-variation-settings: 'FILL' 1;">sports_martial_arts</span>
+        </div>
+      </div>
+
+      <!-- Badge Salam Hormat -->
+      {% if user.is_authenticated %}
+      <span class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-[11px] font-bold text-amber-200 uppercase tracking-widest mb-3 animate-bounce">
+        Salam Pendekar
+      </span>
+      <h2 class="text-2xl sm:text-3xl font-black text-white tracking-wide">
+        Selamat Datang Kembali,
+      </h2>
+      <p class="text-xl sm:text-2xl font-black text-amber-300 mt-1 drop-shadow">
+        Pendekar {{ user.get_full_name|default:user.username }}
+      </p>
+      {% else %}
+      <span class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-[11px] font-bold text-amber-200 uppercase tracking-widest mb-3 animate-bounce">
+        Salam Hormat Perguruan
+      </span>
+      <h2 class="text-2xl sm:text-3xl font-black text-white tracking-wide">
+        Selamat Datang
+      </h2>
+      <p class="text-2xl sm:text-3xl font-black text-amber-300 mt-1 tracking-wider drop-shadow">
+        Pendekar!
+      </p>
+      {% endif %}
+
+      <p class="text-xs text-white/70 mt-2 font-medium">
+        Junjung tinggi budi pekerti, integritas, dan semangat kesatria.
+      </p>
+
+      <!-- Tombol Lewati -->
+      <button 
+        type="button" 
+        @click="skipToSplash()"
+        class="mt-6 text-[11px] text-white/40 hover:text-white underline underline-offset-4 transition-colors font-medium cursor-pointer"
+      >
+        Lanjut ke Sistem &rarr;
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== FASE 2: CINEMATIC SPLASH SCREEN SILATTRACK ==================== -->
+  <div 
+    x-show="introStage === 'splash'"
+    x-transition:enter="transition ease-out duration-700"
+    x-transition:enter-start="opacity-0 scale-95"
+    x-transition:enter-end="opacity-100 scale-100"
     x-transition:leave="transition ease-out duration-700"
     x-transition:leave-start="opacity-100 scale-100"
     x-transition:leave-end="opacity-0 scale-105 pointer-events-none"
@@ -284,7 +370,7 @@
         <!-- Tombol Lewati / Skip jika user ingin langsung masuk -->
         <button 
           type="button" 
-          @click="splashActive = false; sessionStorage.setItem('silattrack_splash_shown', 'true')"
+          @click="finishIntro()"
           class="mt-2 text-[11px] text-white/50 hover:text-white underline underline-offset-4 transition-colors font-medium cursor-pointer"
         >
           Lewati Intro &rarr;
@@ -298,7 +384,7 @@
       Pencak Silat Digital Platform &copy; 2026
     </div>
   </div>
-  <!-- ==================== END SPLASH SCREEN ==================== -->
+  <!-- ==================== END INTRO & SPLASH SCREEN ==================== -->
 
   {% if user.is_authenticated and just_logged_in %}
   <!-- ==================== CINEMATIC WELCOME OVERLAY MODAL ==================== -->
