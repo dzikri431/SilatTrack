@@ -150,7 +150,7 @@
       setTimeout(() => {
         this.splashActive = false;
         sessionStorage.setItem('silattrack_splash_shown', 'true');
-      }, 1600);
+      }, 3000);
     }
   }
 }" x-init="initSplash()" class="h-full flex flex-col font-sans text-on-surface bg-surface antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
