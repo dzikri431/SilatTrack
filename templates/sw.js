@@ -35,38 +35,40 @@ self.addEventListener('activate', (event) => {
 
 // Network-first with cache fallback strategy
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
+  // Hanya handle GET requests
   if (event.request.method !== 'GET') return;
 
-  // Don't intercept admin / live scanner websocket or dynamic post requests
   const url = new URL(event.request.url);
+
+  // PENTING: Untuk navigasi halaman HTML (pindah menu/fitur), biarkan browser langsung menangani via jaringan secara instan!
+  // Mencegah delay/loading lambat saat klik menu/fitur.
+  if (event.request.mode === 'navigate' || (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html'))) {
+    return;
+  }
+
+  // Jangan tangani admin, live scanner, dll
   if (url.pathname.startsWith('/admin') || url.pathname.includes('/scanner/')) {
     return;
   }
 
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        // Cache static files on the fly
-        if (
-          networkResponse &&
-          networkResponse.status === 200 &&
-          (url.pathname.startsWith('/static/') || url.pathname.startsWith('/media/'))
-        ) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+  // Hanya tangani asset statis (gambar, css, js) dengan Cache-first strategy untuk kecepatan maksimal
+  if (url.pathname.startsWith('/static/') || url.pathname.startsWith('/media/')) {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) {
+          // Return dari cache langsung (0 milidetik!)
+          return cachedResponse;
         }
-        return networkResponse;
-      })
-      .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) return cachedResponse;
-          if (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html')) {
-            return caches.match('/');
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
           }
+          return networkResponse;
         });
       })
-  );
+    );
+  }
 });

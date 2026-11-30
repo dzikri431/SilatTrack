@@ -106,15 +106,15 @@
   <script src="https://unpkg.com/htmx.org@2.0.2"></script>
   <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
   
-  <!-- face-api.js for On-Device AI Biometric Face Recognition -->
+  {% if 'scanner' in request.path %}
+  <!-- face-api.js & QR Scanner hanya dimuat pada halaman Scanner agar halaman lain super cepat -->
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
   <script>window.faceapi || document.write('<script src="{% static "js/face-api.min.js" %}"><\/script>')</script>
-
-  <!-- HTML5 QR Code Scanner -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  {% endif %}
 
   <!-- Chart.js for Attendance Analytics -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       if (window.Chart) {
