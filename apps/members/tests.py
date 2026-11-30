@@ -222,29 +222,29 @@ class MemberManagementAndDeletionTests(TestCase):
         self.assertFalse(User.objects.filter(id=self.student_user.id).exists())
 
     def test_nisn_strict_10_digit_validation(self):
-        """Memverifikasi validasi NISN harus tepat 10 digit numerik."""
+        """Memverifikasi validasi NIS fleksibel alfanumerik (4-20 karakter)."""
         self.client.login(username='admin_boss', password='adminpassword123')
         url = reverse('members:member_edit', kwargs={'user_id': self.student_user.id})
 
-        # Coba update dengan 7 digit -> harus ditolak
+        # Coba update dengan 3 karakter -> harus ditolak (< 4 karakter)
         self.client.post(url, {
             'first_name': 'Andi',
             'last_name': 'Pratama',
-            'nisn': '1234567',
+            'nisn': '123',
             'kelas_sekolah': 'X PPLG 1',
         })
         self.member_profile.refresh_from_db()
-        self.assertNotEqual(self.member_profile.nisn, '1234567')
+        self.assertNotEqual(self.member_profile.nisn, '123')
 
-        # Update dengan 10 digit numerik -> harus sukses
+        # Update dengan 8 digit numerik NIS (misal: 26270101) -> harus sukses
         self.client.post(url, {
             'first_name': 'Andi',
             'last_name': 'Pratama',
-            'nisn': '0098765432',
+            'nisn': '26270101',
             'kelas_sekolah': 'X PPLG 1',
         })
         self.member_profile.refresh_from_db()
-        self.assertEqual(self.member_profile.nisn, '0098765432')
+        self.assertEqual(self.member_profile.nisn, '26270101')
 
     def test_member_school_filtering_and_assignment(self):
         """Memverifikasi filter anggota berdasarkan sekolah."""

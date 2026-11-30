@@ -28,8 +28,10 @@ def member_list(request):
     sekolah_id = request.GET.get('sekolah', '').strip()
     query = request.GET.get('q', '').strip()
     tab = request.GET.get('tab', 'anggota').strip()
+    nis_filter = request.GET.get('nis_filter', '').strip()
+    sort_by = request.GET.get('sort', 'nis_asc').strip()
 
-    members = AnggotaProfile.objects.all().select_related('user', 'sabuk_saat_ini', 'kategori_fokus', 'sekolah').order_by('user__first_name', 'user__last_name', 'user__username')
+    members = AnggotaProfile.objects.all().select_related('user', 'sabuk_saat_ini', 'kategori_fokus', 'sekolah')
     coaches = PelatihProfile.objects.all().select_related('user').order_by('user__first_name', 'user__last_name', 'user__username')
 
     if sabuk_id:
@@ -39,6 +41,8 @@ def member_list(request):
             members = members.filter(sekolah_id=int(sekolah_id))
         else:
             members = members.filter(sekolah__nama_sekolah__iexact=sekolah_id)
+    if nis_filter:
+        members = members.filter(nisn__icontains=nis_filter)
     if query:
         members = members.filter(
             user__first_name__icontains=query
@@ -51,6 +55,16 @@ def member_list(request):
         ) | members.filter(
             sekolah__nama_sekolah__icontains=query
         )
+
+    # Pengurutan: NIS Ascending (Mulai dari 26270101...), NIS Descending, atau Nama A-Z
+    if sort_by == 'nis_asc':
+        members = members.order_by('nisn', 'user__first_name')
+    elif sort_by == 'nis_desc':
+        members = members.order_by('-nisn', 'user__first_name')
+    elif sort_by == 'name_desc':
+        members = members.order_by('-user__first_name', '-user__last_name')
+    else:
+        members = members.order_by('user__first_name', 'user__last_name', 'user__username')
 
 
         coaches = coaches.filter(
@@ -120,6 +134,8 @@ def member_list(request):
         'sekolah_list': sekolah_list,
         'selected_sabuk': sabuk_id,
         'selected_sekolah': sekolah_id,
+        'nis_filter': nis_filter,
+        'sort_by': sort_by,
         'query': query,
         'active_tab': tab,
         'pending_delete_requests': pending_delete_requests,

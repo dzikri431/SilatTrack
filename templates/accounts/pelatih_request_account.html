@@ -96,9 +96,22 @@
         </h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-bold text-on-surface-variant mb-1.5">NIS (Nomor Induk Siswa) *</label>
-            <input type="text" name="nisn" value="{{ form_data.nisn|default:'' }}" maxlength="20" placeholder="cth: 242510145"
-              class="w-full px-4 py-2.5 rounded-xl border border-outline-variant/60 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-bold text-on-surface-variant">NIS (Nomor Induk Siswa) *</label>
+              {% if next_recommended_nis %}
+              <button 
+                type="button" 
+                onclick="document.getElementsByName('nisn')[0].value = '{{ next_recommended_nis }}'"
+                class="text-[11px] font-bold text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
+                title="Gunakan rekomendasi nomor urut NIS berikutnya"
+              >
+                <span class="material-symbols-outlined text-xs">auto_fix_high</span>
+                <span>Pakai: <strong>{{ next_recommended_nis }}</strong></span>
+              </button>
+              {% endif %}
+            </div>
+            <input type="text" name="nisn" value="{{ form_data.nisn|default:next_recommended_nis }}" maxlength="20" placeholder="cth: {{ next_recommended_nis|default:'26270101' }}"
+              class="w-full px-4 py-2.5 rounded-xl border border-outline-variant/60 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary font-mono font-medium">
           </div>
           <div>
             <label class="block text-xs font-bold text-on-surface-variant mb-1.5">Kelas & Jurusan *</label>

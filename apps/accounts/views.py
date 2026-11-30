@@ -8,6 +8,26 @@ from django.utils import timezone
 from .models import User, AccountRequest, PasswordResetToken
 from apps.core.models import TingkatSabuk, KategoriTanding, Sekolah
 from apps.members.models import AnggotaProfile, PelatihProfile
+import re
+
+
+def get_next_recommended_nis():
+    """
+    Menghitung rekomendasi NIS berikutnya untuk anggota baru.
+    Mencari angka terbesar dengan pola 262701xx (dimulai dari 26270101).
+    Jika belum ada, default mengembalikan 26270101.
+    """
+    max_nis = 26270100
+    for m in AnggotaProfile.objects.all():
+        nis_str = (m.nisn or '').strip()
+        if re.match(r'^262701\d{2,}$', nis_str):
+            try:
+                val = int(nis_str)
+                if val > max_nis:
+                    max_nis = val
+            except ValueError:
+                pass
+    return str(max_nis + 1)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -435,13 +455,16 @@ def admin_create_user(request):
                     'sekolah_list': sekolah_list,
                     'form_data': request.POST,
                     'active_tab': account_type,
+                    'next_recommended_nis': get_next_recommended_nis(),
                 })
 
+    next_recommended_nis = get_next_recommended_nis()
     return render(request, 'accounts/admin_create_user.html', {
         'sabuk_list': sabuk_list,
         'kategori_list': kategori_list,
         'sekolah_list': sekolah_list,
         'active_tab': 'ANGGOTA',
+        'next_recommended_nis': next_recommended_nis,
     })
 
 
@@ -599,6 +622,7 @@ def pelatih_request_account(request):
             'sabuk_list': sabuk_list, 'kategori_list': kategori_list,
             'sekolah_list': sekolah_list, 'form_data': request.POST,
             'active_tab': account_type,
+            'next_recommended_nis': get_next_recommended_nis(),
         }
 
         # Validasi dasar
@@ -686,6 +710,7 @@ def pelatih_request_account(request):
         'kategori_list': kategori_list,
         'sekolah_list':  sekolah_list,
         'active_tab':    'ANGGOTA',
+        'next_recommended_nis': get_next_recommended_nis(),
     })
 
 
