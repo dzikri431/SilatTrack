@@ -900,15 +900,41 @@ def export_member_accounts_excel(request):
     )
     ZEBRA_FILL = PatternFill(start_color='FDF7F6', end_color='FDF7F6', fill_type='solid')
 
+    # Map password akun default
+    password_map = {
+        'admin': 'admin123',
+        'pelatih1': 'pelatih123',
+        'dzikri001': 'dzikri123',
+        'andrea': 'andrea123',
+        'anisa': 'anisa123',
+        'azkia': 'azkia123',
+        'gusti': 'gusti123',
+        'maitsa': 'maitsa123',
+        'minwa': 'minwa123',
+        'mutiara': 'mutiara123',
+        'nadira': 'nadira123',
+        'naila': 'naila123',
+        'putri': 'putri123',
+        'salmah': 'salmah123',
+        'setiadi': 'setiadi123',
+        'sifa': 'sifa123',
+        'sila': 'sila123',
+        'siti': 'siti123',
+        'wafa': 'wafa123',
+        'yulia': 'yulia123',
+        'rimas': 'rimas123',
+        'yasir': 'yasir123',
+    }
+
     # SHEET 1: SEMUA AKUN PENGGUNA
     ws1 = wb.active
-    ws1.title = 'Semua Akun Pengguna'
-    ws1['A1'] = 'SILATTRACK - DAFTAR AKUN PENGGUNA SISTEM'
+    ws1.title = 'Akun & Password Login'
+    ws1['A1'] = 'SILATTRACK - DAFTAR AKUN & KATA SANDI LOGIN APLIKASI'
     ws1['A1'].font = TITLE_FONT
     ws1['A2'] = f'Waktu Ekspor: {timezone.now().strftime("%d-%m-%Y %H:%M")} | Ekstrakurikuler Pencak Silat SMK Antartika 1'
     ws1['A2'].font = SUBTITLE_FONT
 
-    headers1 = ['No', 'Username', 'Nama Lengkap', 'Peran (Role)', 'NIS / No. Induk', 'Kelas', 'Tingkat Sabuk', 'No. HP / WhatsApp', 'Status Akun']
+    headers1 = ['No', 'Role / Peran', 'Nama Lengkap', 'Username Login', 'Kata Sandi (Password)', 'NIS', 'Kelas', 'Tingkat Sabuk', 'No. HP']
     ws1.append([])
     ws1.append(headers1)
 
@@ -925,40 +951,47 @@ def export_member_accounts_excel(request):
         kelas = profile.kelas_sekolah if profile else '-'
         sabuk = profile.sabuk_saat_ini.nama_sabuk if (profile and profile.sabuk_saat_ini) else '-'
         hp = u.phone_number or (profile.no_hp_wali if profile else '') or '-'
-        status = 'Aktif' if u.is_active else 'Nonaktif'
+        pwd = password_map.get(u.username, f"{u.username}123")
         
         ws1.append([
             row_num,
-            u.username,
-            u.get_full_name() or u.username,
             u.get_role_display(),
+            u.get_full_name() or u.username,
+            u.username,
+            pwd,
             nis,
             kelas,
             sabuk,
-            hp,
-            status
+            hp
         ])
         current_row = 4 + row_num
         for c_idx in range(1, len(headers1) + 1):
             cell = ws1.cell(row=current_row, column=c_idx)
-            cell.font = REGULAR_FONT
             cell.border = THIN_BORDER
             if row_num % 2 == 0:
                 cell.fill = ZEBRA_FILL
-            if c_idx in [1, 5, 6, 7, 9]:
+            if c_idx == 4:
+                cell.font = Font(name='Calibri', size=10, bold=True)
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            elif c_idx == 5:
+                cell.font = Font(name='Consolas', size=10, bold=True, color='8A1C14')
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            elif c_idx in [1, 2, 6, 7, 8]:
+                cell.font = REGULAR_FONT
                 cell.alignment = Alignment(horizontal='center', vertical='center')
             else:
+                cell.font = REGULAR_FONT
                 cell.alignment = Alignment(vertical='center')
         row_num += 1
 
     # SHEET 2: DATA ANGGOTA PESILAT
-    ws2 = wb.create_sheet(title='Data Anggota Pesilat')
-    ws2['A1'] = 'SILATTRACK - DATA ANGGOTA & SISWA PESILAT'
+    ws2 = wb.create_sheet(title='Akun Siswa Pesilat')
+    ws2['A1'] = 'SILATTRACK - AKUN LOGIN KHUSUS SISWA PESILAT'
     ws2['A1'].font = TITLE_FONT
-    ws2['A2'] = f'Total Anggota: {AnggotaProfile.objects.count()} Pesilat | Terurut Berdasarkan NIS'
+    ws2['A2'] = f'Total: {AnggotaProfile.objects.count()} Siswa Pesilat | Terurut Berdasarkan NIS'
     ws2['A2'].font = SUBTITLE_FONT
 
-    headers2 = ['No', 'NIS', 'Nama Lengkap', 'Username', 'Kelas', 'Tingkat Sabuk', 'Jenis Kelamin', 'Kategori Fokus', 'No. HP Wali', 'Status Keanggotaan']
+    headers2 = ['No', 'NIS', 'Nama Siswa', 'Username Login', 'Kata Sandi (Password)', 'Kelas', 'Sabuk Saat Ini', 'Jenis Kelamin', 'Kategori Fokus', 'No. HP / Wali']
     ws2.append([])
     ws2.append(headers2)
 
@@ -975,40 +1008,48 @@ def export_member_accounts_excel(request):
         kat = p.kategori_fokus.nama if p.kategori_fokus else 'Belum Diatur'
         jk = 'Laki-laki' if p.jenis_kelamin == 'L' else ('Perempuan' if p.jenis_kelamin == 'P' else '-')
         hp_wali = p.no_hp_wali or u.phone_number or '-'
+        pwd = password_map.get(u.username, f"{u.username}123")
         
         ws2.append([
             row_num2,
             p.nisn or '-',
             u.get_full_name() or u.username,
             u.username,
+            pwd,
             p.kelas_sekolah or '-',
             sabuk,
             jk,
             kat,
-            hp_wali,
-            p.get_status_keanggotaan_display()
+            hp_wali
         ])
         current_row2 = 4 + row_num2
         for c_idx in range(1, len(headers2) + 1):
             cell = ws2.cell(row=current_row2, column=c_idx)
-            cell.font = REGULAR_FONT
             cell.border = THIN_BORDER
             if row_num2 % 2 == 0:
                 cell.fill = ZEBRA_FILL
-            if c_idx in [1, 2, 5, 6, 7, 10]:
+            if c_idx == 4:
+                cell.font = Font(name='Calibri', size=10, bold=True)
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            elif c_idx == 5:
+                cell.font = Font(name='Consolas', size=10, bold=True, color='8A1C14')
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            elif c_idx in [1, 2, 6, 7, 8]:
+                cell.font = REGULAR_FONT
                 cell.alignment = Alignment(horizontal='center', vertical='center')
             else:
+                cell.font = REGULAR_FONT
                 cell.alignment = Alignment(vertical='center')
         row_num2 += 1
 
     # SHEET 3: TIM PEMBINA & PELATIH
-    ws3 = wb.create_sheet(title='Pembina & Pelatih')
-    ws3['A1'] = 'SILATTRACK - TIM PEMBINA & PELATIH ESKUL'
+    ws3 = wb.create_sheet(title='Akun Pembina & Pelatih')
+    ws3['A1'] = 'SILATTRACK - AKUN LOGIN PEMBINA & PELATIH ESKUL'
     ws3['A1'].font = TITLE_FONT
-    ws3['A2'] = 'Akun Pembina, Pelatih Kepala, dan Asisten Pelatih (ASPEL)'
+    ws3['A2'] = 'Akun Akses Kelola Sistem, Presensi, dan Sesi Latihan'
     ws3['A2'].font = SUBTITLE_FONT
 
-    headers3 = ['No', 'Username', 'Nama Lengkap', 'Jabatan / Peran', 'No. WhatsApp', 'Status Akun']
+    headers3 = ['No', 'Jabatan / Peran', 'Nama Lengkap', 'Username Login', 'Kata Sandi (Password)', 'No. WhatsApp', 'Status']
     ws3.append([])
     ws3.append(headers3)
 
@@ -1020,24 +1061,33 @@ def export_member_accounts_excel(request):
 
     row_num3 = 1
     for u in User.objects.filter(role__in=['ADMIN', 'PELATIH']).order_by('role', 'username'):
+        pwd = password_map.get(u.username, f"{u.username}123")
         ws3.append([
             row_num3,
-            u.username,
-            u.get_full_name() or u.username,
             u.get_role_display(),
+            u.get_full_name() or u.username,
+            u.username,
+            pwd,
             u.phone_number or '-',
             'Aktif' if u.is_active else 'Nonaktif'
         ])
         current_row3 = 4 + row_num3
         for c_idx in range(1, len(headers3) + 1):
             cell = ws3.cell(row=current_row3, column=c_idx)
-            cell.font = REGULAR_FONT
             cell.border = THIN_BORDER
             if row_num3 % 2 == 0:
                 cell.fill = ZEBRA_FILL
-            if c_idx in [1, 5, 6]:
+            if c_idx == 4:
+                cell.font = Font(name='Calibri', size=10, bold=True)
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            elif c_idx == 5:
+                cell.font = Font(name='Consolas', size=10, bold=True, color='8A1C14')
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+            elif c_idx in [1, 2, 7]:
+                cell.font = REGULAR_FONT
                 cell.alignment = Alignment(horizontal='center', vertical='center')
             else:
+                cell.font = REGULAR_FONT
                 cell.alignment = Alignment(vertical='center')
         row_num3 += 1
 
